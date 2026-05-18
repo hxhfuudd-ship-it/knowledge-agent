@@ -12,7 +12,7 @@ from ..tools.python_tool import PythonTool
 from ..tools.search_tool import SearchTool
 from ..tools.chart_tool import ChartTool
 from ..tools.csv_import_tool import CsvImportTool
-from ..rag.rag_tool import RAGSearchTool, RAGIndexTool
+from ..rag.rag_tool import RAGSearchTool, RAGIndexTool, RAGReindexTool
 from ..skills.base import SkillRegistry
 from ..skills.data_analysis import DataAnalysisSkill
 from ..skills.sql_expert import SQLExpertSkill
@@ -79,16 +79,24 @@ class Agent:
 
         self._register_default_tools()
         self._register_default_skills()
+        self._prepare_rag_index()
 
     def _register_default_tools(self):
         for tool_cls in [SQLTool, CalculatorTool, FileReadTool, FileListTool,
                          PythonTool, SearchTool, ChartTool, CsvImportTool,
-                         RAGSearchTool, RAGIndexTool]:
+                         RAGSearchTool, RAGIndexTool, RAGReindexTool]:
             self.registry.register(tool_cls())
 
     def _register_default_skills(self):
         for skill_cls in [DataAnalysisSkill, SQLExpertSkill, ReportGenSkill, DocQASkill]:
             self.skill_registry.register(skill_cls())
+
+    def _prepare_rag_index(self):
+        if not config.get("rag_runtime.auto_index_on_startup", True):
+            return
+
+        status = RAGReindexTool().execute(force=False)
+        logger.info("RAG startup index status: %s", status)
 
     def _build_system_prompt(self, user_message):
         parts = [BASE_SYSTEM_PROMPT]

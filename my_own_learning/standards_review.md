@@ -53,6 +53,7 @@
 - SQL、文件、Python、CSV 等工具都有基本安全边界。
 - Agent trace 会记录工具名、输入摘要、输出摘要、耗时、成功状态和权限策略。
 - 默认只审计不阻断；开启 `agent.enforce_tool_permissions=true` 后，高风险工具必须加入 `approved_tools`。
+- Streamlit UI 已提供会话级高风险工具确认入口；未确认的高风险工具会被 Agent runtime 拒绝。
 
 判断：
 
@@ -143,6 +144,9 @@
 - RAG 是轻量自研版，适合学习。
 - chunk metadata 已包含稳定 `chunk_id`、`chunk_hash`、`section`、`citation`，便于引用、去重和评估。
 - `rag_search` 输出 source、chunk_id、section、score 和 citation，Agent 可以基于片段回答并保留来源。
+- `rag_search` 已作为只读查询工具，不在用户问答过程中偷偷重建索引。
+- `rag_reindex` / `make rag-index` 是显式索引维护路径，会写入本地向量索引和 manifest，因此标记为高风险并需要确认。
+- `rag_index_stats` 保持只读，用于查看索引状态。
 - manifest 记录 schema version、chunk 配置、embedding 模型和文档签名，避免 chunk schema 或配置变化后复用旧索引。
 - 新增 `data/rag_eval_cases.yaml` 和 `src/eval/rag_eval.py`，可离线输出 Source Hit@K、Source Recall@K、Context Precision@K、Keyword Coverage、MRR。
 - 新增 `data/rag_response_eval_cases.yaml` 和 `src/eval/rag_response_eval.py`，可离线输出 citation hit、faithfulness 和 coverage，判断最终回答是否基于检索上下文。
@@ -152,7 +156,8 @@
 判断：
 
 - 当前 RAG 原理链路清晰，已具备标准学习项目需要的检索、引用和检索评估能力。
-- 下一步可以补 metadata filter 和 query rewrite。
+- 当前已经具备标准学习项目需要的 RAG 读写路径拆分。
+- 下一步可以继续补 metadata filter 和 query rewrite。
 
 ## 7. Memory
 
@@ -188,12 +193,14 @@
 
 - `src/observability.py` 有 TraceRecorder。
 - Agent 会记录 LLM 调用、工具调用、错误和 token usage。
-- Streamlit UI 展示 Trace / 性能面板。
+- Trace 已升级为 `trace_id` + `spans` 结构：根 span 表示一次 run，LLM / tool / error 是子 span。
+- 每个 span 都带 `span_id`、`parent_id`、状态、耗时和 metadata。
+- Streamlit UI 展示 Trace / 性能面板，并保留 `events` 兼容旧用法。
 
 判断：
 
-- 学习项目已经合格。
-- 后续可改成更标准的 trace/span 层级结构，支持 trace_id、span_id、parent_id、metadata 和导出文件。
+- 学习项目已经达到一版标准 trace/span 结构。
+- 后续可继续补 trace 文件导出、OpenTelemetry 对接或更细的 guardrail span。
 
 ## 9. 安全与权限
 
@@ -212,13 +219,14 @@
 - Python 使用子进程沙箱、超时、输出截断和白名单限制。
 - `ToolPolicy` 已覆盖所有本地工具，`python_exec` 和 `csv_import` 标为高风险并要求确认。
 - Agent 记录每次工具调用的 risk、approval、read/write、scope 和 enforcement 状态。
+- Streamlit 侧已补会话级确认流，适合学习 human-in-the-loop approval gate 的基本机制。
 - MCP Server 的 `tools/list` 返回 `annotations`，包括只读、破坏性、幂等和外部访问 hint。
 - 已安装 Codex 安全相关 skills：`security-best-practices`、`security-threat-model`，重启 Codex 后可用于继续审查。
 
 判断：
 
 - 当前已经具备学习型标准 Agent 的工具权限模型。
-- 后续如果生产化，应补真正的 UI 用户确认流、按用户/会话的审批 token、审计日志落盘和 threat model 文档。
+- 后续如果生产化，应把会话级确认升级为逐次工具调用确认、审批 token、审计日志落盘和 threat model 文档。
 
 ## 10. MCP
 
@@ -252,5 +260,5 @@
 最值得继续补的三件事：
 
 1. Memory governance：补记忆写入确认、过期、冲突合并和隐私删除。
-2. Observability：把 trace 改成更标准的 trace/span 层级结构。
-3. Threat model：补一份面向工具、RAG、MCP 和外部依赖的威胁模型。
+2. Threat model：补一份面向工具、RAG、MCP 和外部依赖的威胁模型。
+3. Trace 导出：把当前 trace/span 结果导出为文件或接入 OpenTelemetry / LangSmith 类平台。

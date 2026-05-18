@@ -92,6 +92,7 @@ def _default_config() -> dict:
             "enforce_tool_permissions": False,
             "approved_tools": [],
         },
+        "rag_runtime": {"auto_index_on_startup": True},
     }
 
 

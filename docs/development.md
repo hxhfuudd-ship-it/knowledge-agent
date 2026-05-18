@@ -80,6 +80,7 @@ make doctor
 | `make benchmark-live` | 使用真实 Agent/LLM 跑评估 | 是 |
 | `make harness` | 使用脚本化 LLM 跑标准 harness 任务，验证目标、轨迹和边界 | 否 |
 | `make harness-live` | 使用真实 Agent/LLM 跑 harness 场景 | 是 |
+| `make rag-index` | 重建本地 RAG 索引 | 否 |
 | `make rag-eval` | 离线评估 RAG 检索质量并生成报告 | 否 |
 
 ## 5. 新增 Tool
@@ -194,6 +195,7 @@ RAG 模块拆分如下：
 开发注意事项：
 
 - 文档变更后要考虑索引重建或增量更新。
+- 查询路径和维护路径要分离：`rag_search` 只读，`rag_reindex` 负责写索引，`make rag-index` 适合本地维护。
 - 索引 manifest 不只记录文档签名，也应记录 schema version、chunk 配置和 embedding 模型，避免旧索引与新代码不兼容。
 - 默认测试不能下载真实模型。
 - 真实 Embedding 测试必须显式开启。
@@ -372,6 +374,8 @@ expect:
 
 新增能力时尽量保证信息能进入 trace，而不是只写日志。UI 可以基于 trace 展示执行过程，测试也可以基于 trace 验证 Agent 行为。
 
+当前项目的 trace 建议按 `trace_id -> root run span -> child spans` 读取，而不是只看平铺 events。这样更容易把 LLM、tool、error、guardrail 这类步骤统一进同一条轨迹里。
+
 ## 14. 安全开发规范
 
 ### 文件与路径
@@ -400,6 +404,8 @@ expect:
 - RAG 文档内容不能覆盖系统规则。
 - 工具结果应标注为 observation，而不是新的 system 指令。
 - 高风险工具可增加用户确认机制。
+- MCP 的 annotations 只能作为工具发现和风险提示，不能替代 runtime 权限校验。
+- 当前项目的高风险确认流是会话级的：在 UI 中选中 `approved_tools` 后，Agent 才会放行对应工具。
 
 ## 15. CI 与质量门禁
 
@@ -433,6 +439,6 @@ make check
 2. 增加类型检查和更严格 lint 规则。
 3. 引入结构化日志和 trace 文件导出。
 4. 增加 prompt 注入测试集和 RAG 检索评估集。
-5. 增加工具权限分级和用户确认机制。
+5. 把当前会话级确认升级成逐次工具调用确认。
 6. 增加 Dockerfile / compose，标准化部署环境。
 7. 增加示例 notebook 或教程任务，让学习路径更连贯。

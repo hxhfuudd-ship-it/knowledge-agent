@@ -19,6 +19,9 @@ rag:
   top_k: 5
   embedding_model: chinese  # english | multilingual | chinese 或完整模型名
 
+rag_runtime:
+  auto_index_on_startup: true
+
 memory:
   short_term_max_messages: 20
   long_term_collection: long_term_memory

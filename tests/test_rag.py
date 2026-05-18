@@ -12,7 +12,7 @@ from src.rag.chunker import TextChunker
 from src.rag.vector_store import SimpleVectorStore
 from src.rag.embedder import Embedder
 from src.rag.retriever import Retriever
-from src.rag.rag_tool import RAGSearchTool
+from src.rag.rag_tool import RAGSearchTool, RAGReindexTool
 
 
 def _with_hash_fallback(fn):
@@ -172,6 +172,18 @@ def test_rag_search_tool_outputs_citations():
     assert "chunk_id=business_rules.md:0:abc123" in output
     assert "citation=business_rules.md#business_rules.md:0:abc123" in output
     print("  OK  rag search tool outputs citation-ready snippets")
+
+
+def test_rag_read_write_tools_are_split_by_policy():
+    search = RAGSearchTool()
+    reindex = RAGReindexTool()
+
+    assert search.policy.read_only is True
+    assert search.policy.requires_confirmation is False
+    assert reindex.policy.read_only is False
+    assert reindex.policy.requires_confirmation is True
+    assert reindex.policy.risk_level == "high"
+    print("  OK  rag search/reindex policies split read/write paths")
 
 
 def test_rag_index_signature_tracks_schema_and_config():

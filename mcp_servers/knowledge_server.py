@@ -187,7 +187,8 @@ def handle_tools_call(params: dict) -> dict:
             return tool_result_text("缺少 query 参数", is_error=True)
 
         top_k = arguments.get("top_k", 3)
-        rag.ensure_indexed()
+        if not rag.ensure_index_ready():
+            return tool_result_text("RAG 索引未就绪或已过期，请先运行 make rag-index", is_error=True)
         raw_results = rag.retriever.search_hybrid(query, top_k=top_k * 2)
         reranked = rag.reranker.rerank(query, raw_results, top_k=top_k)
         results = []
@@ -221,7 +222,7 @@ def handle_tools_call(params: dict) -> dict:
 
         rag = get_rag_tool()
         rag._indexed = False
-        rag.ensure_indexed()
+        rag.rebuild_index()
 
         return tool_result_structured({
             "title": title,

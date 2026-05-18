@@ -4,19 +4,19 @@
 
 ## 1 分钟介绍
 
-> 我做了一个从零实现的个人知识库数据 Agent 项目。它没有直接使用 LangChain，而是自己实现了 Agent Core、Tool Calling、RAG、Memory、Skills、MCP、Evaluation、Trace 和 CI。这个项目的目标是帮助我理解标准 Agent 系统的内部结构：模型如何选择工具、工具结果如何回填、RAG 如何提供外部知识、Memory 如何管理上下文，以及如何用测试和 trace 让 Agent 行为可验证、可调试。
+> 我做了一个从零实现的个人知识库数据 Agent 项目。它没有直接使用 LangChain，而是自己实现了 Agent Core、Tool Calling、RAG、Memory、Skills、MCP、Evaluation、Trace 和 CI。这个项目的目标是帮助我理解标准 Agent 系统的内部结构：模型如何选择工具、工具结果如何回填、RAG 如何提供外部知识、Trace 如何用 span 记录轨迹、用户如何确认高风险工具，以及如何用测试和 trace 让 Agent 行为可验证、可调试。
 
 ## 3 分钟介绍
 
 可以按这个顺序讲：
 
 1. **项目目标**：不是做聊天机器人，而是做一个标准 Agent 工程骨架。
-2. **Agent Core**：自研 ReAct 循环，支持 tool call、skill route、memory 和 trace。
-3. **Tool Calling**：SQL、计算、文件、Python、搜索、图表、CSV、RAG 都统一成 Tool。
-4. **RAG**：实现文档加载、切片、Embedding、向量存储、BM25、rerank、manifest 索引更新。
+2. **Agent Core**：自研 ReAct 循环，支持 tool call、skill route、memory 和 trace/span。
+3. **Tool Calling**：SQL、计算、文件、Python、搜索、图表、CSV、RAG 都统一成 Tool，并支持高风险确认。
+4. **RAG**：实现文档加载、切片、Embedding、向量存储、BM25、rerank、manifest 索引更新，以及查询/维护路径分离。
 5. **Memory**：短期、长期、情景、工作记忆分层。
 6. **LLM Adapter**：支持 Anthropic / OpenAI 兼容接口，避免业务层绑定 provider。
-7. **Harness / Eval / Trace**：用标准 harness 收集工具轨迹和 trace，用 benchmark 做评估，用 CI 做回归。
+7. **Harness / Eval / Trace**：用标准 harness 收集工具轨迹和 trace/span，用 benchmark 做评估，用 CI 做回归。
 8. **工程化**：有 `make check`、CI、doctor、fake embedding 测试。
 9. **安全性**：SQL 只允许 SELECT，路径边界校验，Python 子进程沙箱。
 
@@ -169,7 +169,7 @@
 
 回答：
 
-> 因为 Agent 的行为是多步骤的。只看最终回答不知道它是否查了正确数据、是否调用了错误工具、哪里慢、哪里花 token。Trace 可以记录 LLM 调用、工具调用、耗时、token 和错误，方便调试、评估和优化。
+> 因为 Agent 的行为是多步骤的。只看最终回答不知道它是否查了正确数据、是否调用了错误工具、哪里慢、哪里花 token。我把一次运行记录成 trace，并把 LLM、tool、error 记录成 span，包含 `trace_id`、`span_id`、`parent_id`、耗时、token 和错误，方便调试、评估和优化。
 
 ### Q5.1：Harness、Benchmark、Test 有什么区别？
 
@@ -181,7 +181,7 @@
 
 回答：
 
-> SQL 工具默认只允许 SELECT；文件和 CSV 工具有路径边界校验；Python 工具使用隔离子进程、超时、输出截断和 import/builtin 限制；同时我给每个工具加了 ToolPolicy，声明风险等级、读写属性、外部访问和资源范围。默认模式会审计工具权限，开启 enforce 后 `python_exec`、`csv_import` 这类高风险工具必须显式 approved 才能执行。核心原则是安全边界要在工具层和 runtime 执行，不能只依赖 prompt。
+> SQL 工具默认只允许 SELECT；文件和 CSV 工具有路径边界校验；Python 工具使用隔离子进程、超时、输出截断和 import/builtin 限制；同时我给每个工具加了 ToolPolicy，声明风险等级、读写属性、外部访问和资源范围。默认模式会审计工具权限，开启 enforce 后 `python_exec`、`csv_import`、`rag_reindex` 这类高风险工具必须显式 approved 才能执行，UI 里也有会话级确认入口。核心原则是安全边界要在工具层和 runtime 执行，不能只依赖 prompt。
 
 ### Q7：为什么默认测试不用真实 Embedding？
 
@@ -193,7 +193,7 @@
 
 回答：
 
-> 作为学习项目已经比较完整。生产化还需要 FastAPI 服务层、真正的 UI 用户确认流、结构化输出 schema、Docker 部署、监控日志落盘、威胁模型和更强的 prompt 注入防护。
+> 作为学习项目已经比较完整。生产化还需要 FastAPI 服务层、逐次工具调用确认、审批日志落盘、结构化输出 schema、Docker 部署、威胁模型和更强的 prompt 注入防护。
 
 ## 面试时不要这样说
 

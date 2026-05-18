@@ -20,12 +20,14 @@
 | 模块 | 说明 |
 |------|------|
 | **ReAct Agent** | 感知 → 思考 → 行动 → 观察循环，支持工具调用和技能路由 |
-| **6 个工具** | SQL 查询、数学计算、文件读取、Python 沙箱、网络搜索、数据可视化 |
+| **11 个工具** | SQL、计算、文件、Python 沙箱、网络搜索、图表、CSV、RAG 检索 / 统计 / 重建 |
 | **4 个技能** | 数据分析、SQL 专家、报告生成、文档问答 |
-| **RAG 检索增强** | 文档加载 → 切片 → 向量化 → 混合检索（向量 + BM25）→ 重排序 |
+| **RAG 检索增强** | 文档加载 → 切片 → 向量化 → 混合检索；查询路径与索引维护路径分离 |
 | **4 层记忆系统** | 短期（滑动窗口）+ 长期（向量持久化）+ 情景（交互摘要）+ 工作（任务状态） |
 | **多 Agent 协作** | 编排器实现任务分解 → 子 Agent → 结果聚合 |
 | **MCP 协议** | 自研 Python MCP 客户端/服务端（JSON-RPC stdio 通信） |
+| **Trace / Harness** | trace/span 执行追踪、工具轨迹校验、离线 harness 回归 |
+| **高风险确认** | Python 执行、CSV 导入、RAG 重建等高风险工具支持会话级确认 |
 | **评估体系** | 基准测试 + RAG 检索评估 + 回答质量评估 |
 
 ## 技术栈
@@ -115,6 +117,8 @@ make check   # 代码检查 + 测试
 | `make check` | 代码检查 + 测试 |
 | `make benchmark` | 基准测试（模拟运行） |
 | `make benchmark-live` | 基准测试（真实调用） |
+| `make harness` | 离线验证 Agent 任务轨迹 |
+| `make rag-index` | 重建本地 RAG 索引 |
 | `make rag-eval` | RAG 检索评估 |
 | `make rag-response-eval` | RAG 回答评估 |
 
@@ -125,7 +129,7 @@ knowledge-agent/
 ├── config/settings.yaml       # 全局配置
 ├── src/
 │   ├── agent/core.py          # ReAct 循环
-│   ├── tools/                 # 工具层（6 个）
+│   ├── tools/                 # 工具层（11 个）
 │   ├── skills/                # 技能层（4 个）
 │   ├── rag/                   # RAG 检索增强
 │   ├── memory/                # 记忆系统（4 种）
@@ -159,12 +163,14 @@ knowledge-agent/
 | Module | Details |
 |--------|---------|
 | **ReAct Agent** | Perceive → Think → Act → Observe loop with tool use and skill routing |
-| **6 Tools** | SQL query, math calculator, file reader, Python sandbox, web search, chart generation |
+| **11 Tools** | SQL, calculator, file tools, Python sandbox, web search, charts, CSV, RAG search / stats / reindex |
 | **4 Skills** | Data analysis, SQL expert, report generation, document QA |
-| **RAG Pipeline** | Document loading → Chunking → Embedding → Hybrid retrieval (Vector + BM25) → Reranking |
+| **RAG Pipeline** | Document loading → Chunking → Embedding → Hybrid retrieval, with query and indexing paths split |
 | **4-Layer Memory** | Short-term (sliding window) + Long-term (vector) + Episodic (summaries) + Working (task state) |
 | **Multi-Agent** | Orchestrator for task decomposition → sub-agents → aggregation |
 | **MCP Protocol** | Custom Python MCP Client/Server (JSON-RPC stdio) |
+| **Trace / Harness** | Trace/span observability, tool trajectory checks, offline harness regression |
+| **Risk Approval** | Session-level approval for high-risk tools such as Python execution, CSV import, and RAG reindex |
 | **Evaluation** | Benchmarks + RAG retrieval eval + response quality eval |
 
 ## Tech Stack
@@ -254,6 +260,8 @@ Load → Chunk → Embed → Store → Hybrid Retrieve → Rerank → Context In
 | `make check` | Lint + tests |
 | `make benchmark` | Benchmark (dry-run) |
 | `make benchmark-live` | Benchmark (live LLM) |
+| `make harness` | Validate Agent task trajectories offline |
+| `make rag-index` | Rebuild local RAG index |
 | `make rag-eval` | RAG retrieval evaluation |
 | `make rag-response-eval` | RAG response evaluation |
 
@@ -264,7 +272,7 @@ knowledge-agent/
 ├── config/settings.yaml       # Global config
 ├── src/
 │   ├── agent/core.py          # ReAct loop
-│   ├── tools/                 # Tools (6)
+│   ├── tools/                 # Tools (11)
 │   ├── skills/                # Skills (4)
 │   ├── rag/                   # RAG pipeline
 │   ├── memory/                # Memory system (4 types)

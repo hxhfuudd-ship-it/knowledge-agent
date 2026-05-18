@@ -276,6 +276,12 @@ def test_agent_react_tool_loop_with_fake_llm():
     assert result["trace"]["summary"]["tool_calls"] == 1
     assert result["trace"]["summary"]["tokens"]["total_tokens"] == 24
     assert result["trace"]["events"][0]["type"] == "llm"
+    assert result["trace"]["trace_id"]
+    spans = result["trace"]["spans"]
+    root_span = spans[0]
+    assert root_span["type"] == "run"
+    assert any(span["type"] == "llm" and span["parent_id"] == root_span["span_id"] for span in spans)
+    assert any(span["type"] == "tool" and span["parent_id"] == root_span["span_id"] for span in spans)
     print("  OK  agent ReAct loop with fake LLM")
 
 

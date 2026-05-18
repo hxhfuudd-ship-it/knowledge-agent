@@ -107,6 +107,7 @@ make run-app
 - Embedding 为什么有真实模型和 hash fallback。
 - 向量检索和 BM25 各自擅长什么。
 - manifest 如何解决索引过期问题。
+- 为什么 `rag_search` 查询路径要保持只读，`rag_reindex` / `make rag-index` 才负责写索引。
 - RAG Tool 如何把带来源的检索片段暴露给 Agent。
 - Source Hit@K、Source Recall@K、Context Precision@K、Keyword Coverage、MRR 分别衡量什么。
 - response eval 为什么要和 retrieval eval 分开。
@@ -119,11 +120,12 @@ make run-app
 - 为什么 RAG 回答需要 citation？
 - Retrieval eval 和 response eval 有什么区别？
 - 真实 Embedding 为什么不放进默认 CI？
+- 为什么不能在用户每次提问时自动重建索引？
 
 练习：
 
 - 增加一篇知识库文档。
-- 运行 RAG 索引。
+- 运行 `make rag-index` 重建索引。
 - 用 UI 或测试验证新内容能被检索到。
 - 跑 `make rag-eval`，观察 citation、context precision 和 MRR。
 - 跑 `make rag-response-eval`，观察 citation hit、faithfulness 和 coverage。
@@ -175,6 +177,7 @@ make run-app
 - 为什么 prompt 约束不能替代工具层校验。
 - `enforce_tool_permissions=false` 和 `true` 的区别。
 - trace 中如何记录 risk、approval、scope 和 permission result。
+- UI 里如何做会话级 `approved_tools` 确认。
 
 要能回答：
 
@@ -266,7 +269,7 @@ make run-app
 - Agent 为什么需要 benchmark。
 - Harness 如何用目标、成功标准、执行边界和工具轨迹验证 Agent 是否真的完成任务。
 - dry-run 和 live benchmark 的区别。
-- trace 如何帮助定位工具调用、成本和延迟问题。
+- trace/span 如何帮助定位工具调用、成本和延迟问题。
 - CI 为什么默认不跑真实模型。
 
 要能回答：
@@ -283,7 +286,7 @@ make run-app
 - 跑 `make harness`。
 - 跑 `make rag-eval`。
 - 跑 `make benchmark`。
-- 在 UI 里观察一次完整 trace。
+- 在 UI 里观察一次完整 trace/span。
 
 ## 阶段 9：形成自己的理解
 

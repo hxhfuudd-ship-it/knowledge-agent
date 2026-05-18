@@ -35,11 +35,11 @@ class RAGSearchTool(Tool):
     )
     policy = ToolPolicy(
         risk_level="low",
-        read_only=False,
+        read_only=True,
         destructive=False,
         idempotent=True,
         allowed_scopes=("data/documents", "data/vector_store.json", "data/vector_store_manifest.json"),
-        description="检索本地知识库；首次调用可能重建本地索引。",
+        description="只读检索本地知识库索引；不会重建或写入索引。",
     )
     parameters = {
         "type": "object",
@@ -111,24 +111,38 @@ class RAGSearchTool(Tool):
         with open(MANIFEST_PATH, "w", encoding="utf-8") as f:
             json.dump(signature, f, ensure_ascii=False, indent=2)
 
-    def ensure_indexed(self):
+    def ensure_index_ready(self) -> bool:
+        """只读检查索引是否可用，不触发重建。
+
+        标准 RAG 架构里，query path 应尽量只读；索引构建属于 ingestion /
+        maintenance path，由 `rag_reindex` 或启动初始化流程负责。
+        """
         signature = self._build_index_signature()
         if self._indexed and self._index_signature == signature:
             self.retriever.ensure_bm25_index()
-            return
+            return True
 
         if self.retriever.collection.count() > 0 and self._load_manifest() == signature:
             self.retriever.ensure_bm25_index()
             self._index_signature = signature
             self._indexed = True
-            return
+            return True
 
+        return False
+
+    def ensure_indexed(self):
+        """向后兼容旧调用：显式重建索引。新代码优先使用 rebuild_index。"""
+        return self.rebuild_index()
+
+    def rebuild_index(self) -> dict:
+        signature = self._build_index_signature()
         loader = DocumentLoader()
         chunk_size = config.get("rag.chunk_size", 512)
         chunk_overlap = config.get("rag.chunk_overlap", 50)
         chunker = TextChunker(chunk_size=chunk_size, chunk_overlap=chunk_overlap)
 
         docs = loader.load(str(DOCS_DIR))
+        chunks = []
         if docs:
             chunks = chunker.chunk(docs, strategy="semantic")
             self.retriever.rebuild_documents(chunks)
@@ -140,9 +154,19 @@ class RAGSearchTool(Tool):
 
         self._index_signature = signature
         self._indexed = True
+        return {
+            "documents": len(docs),
+            "chunks": len(chunks),
+            "schema_version": signature["schema_version"],
+            "embedding_model": signature["embedding_model"],
+        }
 
     def execute(self, query: str, top_k: int = 3) -> str:
-        self.ensure_indexed()
+        if not self.ensure_index_ready():
+            return (
+                "RAG 索引未就绪或已过期。请先运行 `make rag-index`，"
+                "或在确认后调用 `rag_reindex` 重建索引。"
+            )
 
         results = self.retriever.search_hybrid(query, top_k=top_k * 2)
         if not results:
@@ -194,3 +218,46 @@ class RAGIndexTool(Tool):
                 "已就绪" if stats["bm25_ready"] else "未构建",
             )
         )
+
+
+class RAGReindexTool(Tool):
+    name = "rag_reindex"
+    description = (
+        "重建本地知识库 RAG 索引。属于管理/维护操作，会写入 data/vector_store.json "
+        "和 data/vector_store_manifest.json；普通问答优先使用 rag_search。"
+    )
+    policy = ToolPolicy(
+        risk_level="high",
+        requires_confirmation=True,
+        read_only=False,
+        destructive=False,
+        idempotent=False,
+        allowed_scopes=("data/documents", "data/vector_store.json", "data/vector_store_manifest.json"),
+        description="写入本地 RAG 索引缓存；需要用户确认。",
+    )
+    parameters = {
+        "type": "object",
+        "properties": {
+            "force": {
+                "type": "boolean",
+                "description": "是否强制重建索引；默认 false，索引已就绪时跳过。",
+            }
+        },
+    }
+
+    def __init__(self):
+        self.search_tool = RAGSearchTool()
+
+    def execute(self, force: bool = False) -> str:
+        if not force and self.search_tool.ensure_index_ready():
+            stats = self.search_tool.retriever.get_stats()
+            return "RAG 索引已就绪，无需重建。当前切片数: %d" % stats["total_documents"]
+
+        result = self.search_tool.rebuild_index()
+        return (
+            "RAG 索引重建完成:\n"
+            "- 文档数: {documents}\n"
+            "- 切片数: {chunks}\n"
+            "- schema_version: {schema_version}\n"
+            "- embedding_model: {embedding_model}"
+        ).format(**result)

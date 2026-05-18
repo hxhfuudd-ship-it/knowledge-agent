@@ -101,9 +101,9 @@ agent:
 
 | 工具 | 风险 | 原因 |
 |---|---|---|
-| `calculator` / `list_files` / `rag_index_stats` | low | 只读或纯计算 |
-| `sql_query` / `read_file` / `web_search` / `create_chart` / `rag_search` | medium | 涉及数据库、文件、外网、artifact 或本地索引缓存 |
-| `python_exec` / `csv_import` | high | 代码执行或写数据库，需要显式确认 |
+| `calculator` / `list_files` / `rag_search` / `rag_index_stats` | low | 只读或纯计算 |
+| `sql_query` / `read_file` / `web_search` / `create_chart` | medium | 涉及数据库、文件、外网或 artifact |
+| `python_exec` / `csv_import` / `rag_reindex` | high | 代码执行、写数据库或写索引，需要显式确认 |
 
 ## 5. Skills
 
@@ -139,6 +139,14 @@ Tool 是“能做什么”，Skill 是“如何组织一组工具完成某类任
 - 作为工具暴露给 Agent。
 
 标准 RAG 项目需要关注索引生命周期、引用来源和评估：文档变更后要能重建或增量更新；chunk schema、chunk 配置或 embedding 模型变化后也要避免复用旧索引；回答要能追溯到检索片段；评估要同时看命中率、召回率、上下文精度和关键词覆盖。本项目使用 manifest 记录 schema version、chunk 配置、embedding 模型和文档签名，避免旧索引长期失效。
+
+当前项目把 RAG 分成两条清晰路径：
+
+- `rag_search`：只读查询路径，只负责检索和重排，不在问答过程中重建索引。
+- `rag_reindex` / `make rag-index`：维护路径，负责写入索引和 manifest，属于需要确认的高风险操作。
+- `rag_index_stats`：只读查看索引状态，便于排查和教学。
+
+这种拆分更接近标准工程做法：问答路径尽量稳定、可缓存、可审计；索引变更则走显式维护命令，避免“用户提个问题就顺手改索引”。
 
 ## 7. Memory
 
@@ -195,6 +203,15 @@ MCP 的价值是让 Agent 可以接入更多外部系统，同时保持工具发
 - 在 API/UI 返回 trace，便于解释 Agent 为什么慢、调用了什么、成本大概是多少。
 
 生产级 Agent 一般需要 trace / latency / token / tool audit，这些信息是调试、优化成本和排查幻觉的重要基础。
+
+本项目当前的 trace 已从“平铺事件”升级成“trace + spans”：
+
+- 每次 run 一个 `trace_id`。
+- 根 span 表示整个运行，类型为 `run`。
+- LLM、tool、error 都作为 child span，带 `span_id` 和 `parent_id`。
+- `events` 仍保留为兼容字段，但学习和 UI 展示优先看 `spans`。
+
+这更接近主流 tracing 体系，也更适合做轨迹分析和面试讲解。
 
 ## 10. Evaluation & Tests
 
