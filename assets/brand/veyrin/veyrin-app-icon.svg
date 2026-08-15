@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-labelledby="title desc">
+  <title id="title">Veyrin application icon</title>
+  <desc id="desc">The white Veyrin trace mark on an Iris Violet rounded square.</desc>
+  <rect x="32" y="32" width="960" height="960" rx="224" fill="#6657E8"/>
+  <g transform="translate(60 40) scale(3.28)">
+    <path
+      d="M42 59 C57 56 70 65 77 83 L114 175 C121 193 144 194 152 175 L193 74 C200 56 219 51 232 61 C241 70 243 85 236 100 L197 201 C188 222 169 233 145 232"
+      fill="none"
+      stroke="#FFFFFF"
+      stroke-width="25"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+  </g>
+</svg>

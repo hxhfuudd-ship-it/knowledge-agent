@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" role="img" aria-labelledby="title desc">
+  <title id="title">Veyrin final brand board</title>
+  <desc id="desc">Final Veyrin logo, wordmark, color palette, reverse treatment, and small-size examples.</desc>
+  <rect width="1600" height="1000" fill="#F3F0E8"/>
+
+  <g font-family="Inter, Avenir Next, Helvetica Neue, Arial, sans-serif">
+    <text x="84" y="90" fill="#171719" font-size="22" font-weight="650" letter-spacing="3.8">VEYRIN / FINAL IDENTITY</text>
+    <text x="84" y="126" fill="#77736E" font-size="16">quiet intelligence · traceable precision · human judgment</text>
+
+    <g transform="translate(70 178)">
+      <rect width="910" height="522" rx="32" fill="#FFFFFF"/>
+      <g transform="translate(64 73) scale(1.25)">
+        <path d="M42 59 C57 56 70 65 77 83 L114 175 C121 193 144 194 152 175 L193 74 C200 56 219 51 232 61 C241 70 243 85 236 100 L197 201 C188 222 169 233 145 232" fill="none" stroke="#6657E8" stroke-width="25" stroke-linecap="round" stroke-linejoin="round"/>
+      </g>
+      <text x="390" y="277" fill="#171719" font-size="104" font-weight="620" letter-spacing="-5.2">veyrin</text>
+      <text x="396" y="325" fill="#77736E" font-size="17" letter-spacing="2.7">CLARITY, WITH A TRAIL.</text>
+      <line x1="396" y1="368" x2="800" y2="368" stroke="#E7E2D9"/>
+      <text x="396" y="410" fill="#77736E" font-size="15">The v opens the question.</text>
+      <text x="396" y="442" fill="#77736E" font-size="15">The y carries the evidence forward.</text>
+    </g>
+
+    <g transform="translate(1020 178)">
+      <rect width="510" height="522" rx="32" fill="#171719"/>
+      <g transform="translate(95 72) scale(1.25)">
+        <path d="M42 59 C57 56 70 65 77 83 L114 175 C121 193 144 194 152 175 L193 74 C200 56 219 51 232 61 C241 70 243 85 236 100 L197 201 C188 222 169 233 145 232" fill="none" stroke="#F3F0E8" stroke-width="25" stroke-linecap="round" stroke-linejoin="round"/>
+      </g>
+      <text x="78" y="456" fill="#F3F0E8" font-size="55" font-weight="620" letter-spacing="-2.6">veyrin</text>
+      <text x="82" y="490" fill="#A9A49C" font-size="13" letter-spacing="2">REVERSE</text>
+    </g>
+
+    <g transform="translate(84 768)">
+      <text x="0" y="0" fill="#77736E" font-size="13" letter-spacing="2.1">PALETTE</text>
+      <rect x="0" y="32" width="206" height="92" rx="16" fill="#171719"/>
+      <text x="20" y="72" fill="#F3F0E8" font-size="15" font-weight="600">Ink</text>
+      <text x="20" y="99" fill="#A9A49C" font-size="13">#171719</text>
+      <rect x="224" y="32" width="206" height="92" rx="16" fill="#6657E8"/>
+      <text x="244" y="72" fill="#FFFFFF" font-size="15" font-weight="600">Iris Violet</text>
+      <text x="244" y="99" fill="#E5E1FF" font-size="13">#6657E8</text>
+      <rect x="448" y="32" width="206" height="92" rx="16" fill="#D66A4A"/>
+      <text x="468" y="72" fill="#FFFFFF" font-size="15" font-weight="600">Fired Clay</text>
+      <text x="468" y="99" fill="#FFE1D8" font-size="13">#D66A4A</text>
+      <rect x="672" y="32" width="206" height="92" rx="16" fill="#FFFFFF" stroke="#DCD6CB"/>
+      <text x="692" y="72" fill="#171719" font-size="15" font-weight="600">Warm Paper</text>
+      <text x="692" y="99" fill="#77736E" font-size="13">#F3F0E8</text>
+    </g>
+
+    <g transform="translate(1075 774)">
+      <text x="0" y="0" fill="#77736E" font-size="13" letter-spacing="2.1">APP ICON CHECK</text>
+      <rect x="0" y="28" width="112" height="112" rx="25" fill="#6657E8"/>
+      <g transform="translate(7 10) scale(.39)">
+        <path d="M42 59 C57 56 70 65 77 83 L114 175 C121 193 144 194 152 175 L193 74 C200 56 219 51 232 61 C241 70 243 85 236 100 L197 201 C188 222 169 233 145 232" fill="none" stroke="#FFFFFF" stroke-width="25" stroke-linecap="round" stroke-linejoin="round"/>
+      </g>
+      <rect x="138" y="50" width="68" height="68" rx="16" fill="#171719"/>
+      <g transform="translate(142 48) scale(.25)">
+        <path d="M42 59 C57 56 70 65 77 83 L114 175 C121 193 144 194 152 175 L193 74 C200 56 219 51 232 61 C241 70 243 85 236 100 L197 201 C188 222 169 233 145 232" fill="none" stroke="#F3F0E8" stroke-width="25" stroke-linecap="round" stroke-linejoin="round"/>
+      </g>
+      <rect x="232" y="68" width="44" height="44" rx="11" fill="#FFFFFF" stroke="#DCD6CB"/>
+      <g transform="translate(234 66) scale(.16)">
+        <path d="M42 59 C57 56 70 65 77 83 L114 175 C121 193 144 194 152 175 L193 74 C200 56 219 51 232 61 C241 70 243 85 236 100 L197 201 C188 222 169 233 145 232" fill="none" stroke="#6657E8" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>
+      </g>
+    </g>
+  </g>
+</svg>

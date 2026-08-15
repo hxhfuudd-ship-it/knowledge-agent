@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 860" role="img" aria-labelledby="title desc">
+  <title id="title">Veyrin refined logo studies</title>
+  <desc id="desc">Three refined continuous-path V and Y monograms for Veyrin.</desc>
+  <rect width="1500" height="860" fill="#F3F0E8"/>
+  <g font-family="Inter, Avenir Next, Helvetica Neue, Arial, sans-serif">
+    <text x="74" y="78" font-size="21" letter-spacing="3.6" font-weight="650" fill="#171719">VEYRIN / TRACE MONOGRAM</text>
+    <text x="74" y="112" font-size="16" fill="#77736E">the v opens the question · the y carries the evidence forward</text>
+  </g>
+
+  <g transform="translate(70 160)">
+    <rect width="420" height="560" rx="28" fill="#FFFFFF"/>
+    <text x="36" y="54" font-family="Inter, Avenir Next, sans-serif" font-size="14" letter-spacing="2.4" fill="#817D77">01 / QUIET</text>
+    <path d="M73 148 C91 140 108 149 116 169 L181 332 C188 351 213 352 221 332 L291 158 C299 138 324 130 342 143 C358 155 363 175 355 194 L282 372 C268 406 240 427 203 425"
+      fill="none" stroke="#6657E8" stroke-width="31" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="36" y="486" font-family="Inter, Avenir Next, sans-serif" font-size="42" font-weight="560" letter-spacing="-2.1" fill="#171719">veyrin</text>
+    <text x="38" y="520" font-family="Inter, Avenir Next, sans-serif" font-size="13" letter-spacing="1.35" fill="#817D77">CLARITY, WITH A TRAIL.</text>
+  </g>
+
+  <g transform="translate(540 160)">
+    <rect width="420" height="560" rx="28" fill="#171719"/>
+    <text x="36" y="54" font-family="Inter, Avenir Next, sans-serif" font-size="14" letter-spacing="2.4" fill="#B7B2AA">02 / EDITORIAL</text>
+    <path d="M74 149 C95 141 111 151 119 172 L183 332 C190 351 214 352 222 332 L292 157 C300 137 325 130 343 143 C359 155 364 175 356 194 L285 367 C273 397 250 418 217 424"
+      fill="none" stroke="#F3F0E8" stroke-width="31" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M74 149 C95 141 111 151 119 172" fill="none" stroke="#D66A4A" stroke-width="31" stroke-linecap="round"/>
+    <text x="36" y="486" font-family="Inter, Avenir Next, sans-serif" font-size="42" font-weight="560" letter-spacing="-2.1" fill="#F3F0E8">veyrin</text>
+    <text x="38" y="520" font-family="Inter, Avenir Next, sans-serif" font-size="13" letter-spacing="1.35" fill="#B7B2AA">CLARITY, WITH A TRAIL.</text>
+  </g>
+
+  <g transform="translate(1010 160)">
+    <rect width="420" height="560" rx="28" fill="#FFFFFF"/>
+    <text x="36" y="54" font-family="Inter, Avenir Next, sans-serif" font-size="14" letter-spacing="2.4" fill="#817D77">03 / PRECISE</text>
+    <path d="M76 150 L124 150 L187 332 Q195 354 204 332 L278 150 L328 150 L259 365 Q247 414 205 424"
+      fill="none" stroke="#171719" stroke-width="29" stroke-linecap="square" stroke-linejoin="round"/>
+    <path d="M76 150 L124 150" fill="none" stroke="#6657E8" stroke-width="29" stroke-linecap="square"/>
+    <text x="36" y="486" font-family="Inter, Avenir Next, sans-serif" font-size="42" font-weight="560" letter-spacing="-2.1" fill="#171719">veyrin</text>
+    <text x="38" y="520" font-family="Inter, Avenir Next, sans-serif" font-size="13" letter-spacing="1.35" fill="#817D77">CLARITY, WITH A TRAIL.</text>
+  </g>
+
+  <g transform="translate(74 790)" font-family="Inter, Avenir Next, sans-serif">
+    <text x="0" y="0" font-size="13" letter-spacing="1.8" fill="#817D77">OPTICAL CHECK</text>
+    <g transform="translate(164 -30) scale(.15)">
+      <path d="M73 148 C91 140 108 149 116 169 L181 332 C188 351 213 352 221 332 L291 158 C299 138 324 130 342 143 C358 155 363 175 355 194 L282 372 C268 406 240 427 203 425" fill="none" stroke="#171719" stroke-width="31" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <text x="240" y="0" font-size="14" fill="#171719">01 remains open and legible at sidebar scale</text>
+  </g>
+</svg>

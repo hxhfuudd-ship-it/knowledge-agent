@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" role="img" aria-labelledby="title desc">
+  <title id="title">Veyrin open trace logo studies</title>
+  <desc id="desc">Three vector logo studies for Veyrin, a local-first knowledge and data analysis agent.</desc>
+  <rect width="1600" height="1000" fill="#F3F0E8"/>
+
+  <g font-family="Inter, Avenir Next, Helvetica Neue, Arial, sans-serif" fill="#171719">
+    <text x="84" y="88" font-size="22" letter-spacing="3.8" font-weight="600">VEYRIN / OPEN TRACE STUDIES</text>
+    <text x="84" y="124" font-size="17" fill="#6C6A67">one path · source → analysis → conclusion</text>
+  </g>
+
+  <g transform="translate(68 170)">
+    <rect width="466" height="620" rx="24" fill="#FFFFFF"/>
+    <text x="42" y="58" font-family="Inter, Avenir Next, sans-serif" font-size="16" letter-spacing="2.4" fill="#77736E">A / FOLD</text>
+    <path d="M76 155 C112 142 142 157 157 197 L225 369 C232 388 256 389 264 369 L342 173 C351 149 375 138 396 151 C413 161 419 182 411 203 L332 402 C321 431 339 453 372 463"
+      fill="none" stroke="#6657E8" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="42" y="536" font-family="Inter, Avenir Next, sans-serif" font-size="40" letter-spacing="-1.8" fill="#171719">veyrin</text>
+    <text x="44" y="570" font-family="Inter, Avenir Next, sans-serif" font-size="14" letter-spacing="1.4" fill="#77736E">CLARITY, WITH A TRAIL.</text>
+  </g>
+
+  <g transform="translate(567 170)">
+    <rect width="466" height="620" rx="24" fill="#171719"/>
+    <text x="42" y="58" font-family="Inter, Avenir Next, sans-serif" font-size="16" letter-spacing="2.4" fill="#B7B2AA">B / CUT</text>
+    <path d="M78 157 L154 157 L225 365 L300 157 L388 157 L312 454"
+      fill="none" stroke="#F3F0E8" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M300 157 L388 157" fill="none" stroke="#D66A4A" stroke-width="34" stroke-linecap="round"/>
+    <text x="42" y="536" font-family="Inter, Avenir Next, sans-serif" font-size="40" letter-spacing="-1.8" fill="#F3F0E8">veyrin</text>
+    <text x="44" y="570" font-family="Inter, Avenir Next, sans-serif" font-size="14" letter-spacing="1.4" fill="#B7B2AA">CLARITY, WITH A TRAIL.</text>
+  </g>
+
+  <g transform="translate(1066 170)">
+    <rect width="466" height="620" rx="24" fill="#FFFFFF"/>
+    <text x="42" y="58" font-family="Inter, Avenir Next, sans-serif" font-size="16" letter-spacing="2.4" fill="#77736E">C / RETURN</text>
+    <path d="M81 205 C121 136 191 135 220 203 L272 365 C279 389 308 393 322 370 L389 230 C399 210 391 188 371 181 C351 174 332 188 323 210 L277 318 C269 337 244 337 236 317 L194 199 C187 179 169 168 148 171"
+      fill="none" stroke="#171719" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M81 205 C121 136 191 135 220 203" fill="none" stroke="#6657E8" stroke-width="34" stroke-linecap="round"/>
+    <text x="42" y="536" font-family="Inter, Avenir Next, sans-serif" font-size="40" letter-spacing="-1.8" fill="#171719">veyrin</text>
+    <text x="44" y="570" font-family="Inter, Avenir Next, sans-serif" font-size="14" letter-spacing="1.4" fill="#77736E">CLARITY, WITH A TRAIL.</text>
+  </g>
+
+  <g transform="translate(84 850)" font-family="Inter, Avenir Next, sans-serif">
+    <text x="0" y="0" font-size="14" letter-spacing="1.8" fill="#77736E">SMALL-SIZE CHECK</text>
+    <rect x="210" y="-28" width="72" height="72" rx="14" fill="#171719"/>
+    <path d="M229  -4 C238 -8 246 -4 250 6 L261 33 C263 39 270 39 273 33 L286 1 C288 -5 295 -8 301 -4 C306 -1 307 5 305 10 L292 42 C290 48 294 52 299 53"
+      fill="none" stroke="#F3F0E8" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="306" y="-28" width="48" height="48" rx="10" fill="#F3F0E8" stroke="#D8D2C7"/>
+    <path d="M318 -9 C324 -11 328 -8 331 -2 L337 14 C338 18 342 18 344 14 L352 -5" fill="none" stroke="#6657E8" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="390" y="1" font-size="16" fill="#171719">A reads strongest at 24 px</text>
+  </g>
+</svg>

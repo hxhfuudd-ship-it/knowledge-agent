@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 280" role="img" aria-labelledby="title desc">
+  <title id="title">Veyrin mark</title>
+  <desc id="desc">A continuous open violet trace forming an abstract V and Y.</desc>
+  <path
+    d="M42 59 C57 56 70 65 77 83 L114 175 C121 193 144 194 152 175 L193 74 C200 56 219 51 232 61 C241 70 243 85 236 100 L197 201 C188 222 169 233 145 232"
+    fill="none"
+    stroke="#6657E8"
+    stroke-width="25"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+</svg>
