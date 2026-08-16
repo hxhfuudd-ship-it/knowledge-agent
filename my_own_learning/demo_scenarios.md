@@ -9,9 +9,9 @@ pip install -r requirements-dev.txt
 make init-db
 make doctor
 make check
-make harness
-make rag-eval
-make run-app
+make trajectory-eval
+make retrieval-eval
+make run-desktop
 ```
 
 如果没有真实 LLM Key，也可以先讲 dry-run、测试和架构；如果要现场演示真实对话，需要配置 `.env`。
@@ -162,16 +162,16 @@ date,channel,revenue
 命令：
 
 ```bash
-make harness
-make rag-eval
+make trajectory-eval
+make retrieval-eval
 make benchmark
 make check
 ```
 
 期望结果：
 
-- `make harness` dry-run 通过，展示工具轨迹、trace 和校验结果。
-- `make rag-eval` 生成检索质量报告，展示 Source Hit@K、Keyword Hit Rate、MRR。
+- `make trajectory-eval` dry-run 通过，展示工具轨迹、trace 和校验结果。
+- `make retrieval-eval` 生成检索质量报告，展示 Source Hit@K、Keyword Hit Rate、MRR。
 - `make benchmark` dry-run 通过，不调用真实 LLM。
 - `make check` 通过 lint 和默认测试。
 

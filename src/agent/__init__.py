@@ -1,3 +1,5 @@
-from .core import Agent
+"""Production Agent runtime boundary."""
 
-__all__ = ["Agent"]
+from .runtime import AgentRuntime, OpenAIAgentsRuntime, RuntimeEvent
+
+__all__ = ["AgentRuntime", "OpenAIAgentsRuntime", "RuntimeEvent"]

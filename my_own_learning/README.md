@@ -10,6 +10,11 @@
 4. `demo_scenarios.md`：准备能现场演示的 Agent 场景。
 5. `interview_guide.md`：整理成面试时能讲清楚的项目表达。
 
+项目正式文档里还有两份建议同步阅读：
+
+- `../docs/value_proposition.md`：说明这个 Agent 项目的真实价值、核心场景和边界。
+- `../docs/references.md`：列出参考的大厂 / 主流 Agent 框架，以及本项目借鉴了什么、不借鉴什么。
+
 ## 这个项目的定位
 
 这个项目不是直接使用 LangChain / LlamaIndex / CrewAI 搭出来的 demo，而是一个从零实现的轻量 Agent 工程骨架：
@@ -23,6 +28,8 @@
 - Eval / Trace / CI：自己实现评估、可观测性和质量门禁。
 
 所以它非常适合用来学习 Agent 的底层机制。后续如果生产化，可以再把部分模块替换成 LangGraph、LlamaIndex、LangSmith 等成熟工具。
+
+最适合对外展示的定位是：**一个可观察、可验证的业务知识库数据分析 Agent**。主线不是“功能很多”，而是“能把业务规则检索、结构化数据查询、图表生成、执行追踪和回归验证串成闭环”。
 
 ## 学习目标
 

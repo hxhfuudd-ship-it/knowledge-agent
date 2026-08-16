@@ -1,5 +1,7 @@
 # 标准做法对照 Review
 
+> 这是迁移前的历史复盘。当前生产架构以 `docs/agent_architecture.md` 为准；文中旧 ReAct/LLM 路径现位于 `legacy/`，旧 `src/eval` 与 `src/harness` 已合并为 `src/evals/`。
+
 这份文档记录本项目在 Agent Core、Skills、Harness、RAG、Eval、Trace 等部分参考了哪些主流标准做法，以及当前做到什么程度、后续还可以怎么补。
 
 ## 参考的一手资料

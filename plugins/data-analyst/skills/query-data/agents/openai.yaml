@@ -1,0 +1,4 @@
+interface:
+  display_name: "查询数据"
+  short_description: "用只读 SQL 精确查询数据，并核对筛选、关联和统计口径"
+  default_prompt: "使用 $query-data 查询各部门员工人数，并说明筛选和统计口径。"

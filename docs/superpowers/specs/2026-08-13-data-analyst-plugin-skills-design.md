@@ -1,7 +1,7 @@
 # Data Analyst Plugin and Standard Skills Design
 
 - Date: 2026-08-13
-- Status: Draft — awaiting user review
+- Status: Implemented — user confirmed
 - Scope: standardize data-analysis Skills and define the Plugin boundary
 - Non-goal: redesign the Electron UI or replace the production Agent runtime
 

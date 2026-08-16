@@ -1,0 +1,19 @@
+runtime:
+  allowed_tools:
+    - "rag_search"
+    - "list_tables"
+    - "describe_table"
+    - "sql_query"
+    - "calculator"
+    - "python_exec"
+    - "create_chart"
+  compatibility_aliases: []
+routing:
+  examples:
+    - "画一张最近十二个月的销售趋势图。"
+    - "把各部门人数做成柱状图。"
+    - "将这组占比数据做成清晰的图表。"
+  negative_examples:
+    - "哪个产品卖得最好？"
+    - "分析销售下降的原因。"
+    - "生成不含图表的执行摘要。"

@@ -1,14 +1,26 @@
 ---
 name: report-generation
 description: Use this skill when the user asks for a structured report, weekly/monthly summary, business review, executive briefing, or Markdown report based on business data and metrics.
-version: 1.0.0
-tools:
+allowed-tools:
   - rag_search
   - sql_query
   - calculator
   - python_exec
   - create_chart
-runtime_mapping: src/skills/report_gen.py
+  - read_file
+metadata:
+  version: 1.0.0
+  routing-priority: 20
+  compatibility-aliases:
+    - report_gen
+  keywords:
+    - 分析报告
+    - 报告
+    - 报表
+    - 汇报
+    - 总结
+    - 周报
+    - 月报
 ---
 
 # Report Generation Skill
@@ -78,10 +90,4 @@ runtime_mapping: src/skills/report_gen.py
 - “帮我写一份各产品类别销售情况月报。”
 - “整理一份 VIP 客户经营分析汇报。”
 - “输出一份包含图表和建议的经营总结。”
-
-## 对应源码
-
-- Runtime Skill：`src/skills/report_gen.py`
-- 相关工具：`sql_query`、`rag_search`、`calculator`、`python_exec`、`create_chart`
-- Demo 场景：`my_own_learning/demo_scenarios.md`
 

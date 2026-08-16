@@ -1,6 +1,82 @@
 # 项目进度记录
 
+> 本文件包含历史实施记录，其中的旧路径用于说明当时状态。当前生产架构以 `README.md` 和 `docs/agent_architecture.md` 为准；旧 ReAct、LLM、多 Agent 和 Streamlit 已在 2026-08-11 迁入 `legacy/`，`src/eval` / `src/harness` 已合并为 `src/evals/`。
+
 ## 总览
+
+### 当前生产基线（2026-08-14）
+
+项目当前运行入口是 Electron + React + FastAPI + SQLite；旧 Streamlit / ReAct
+实现仅保留在 `legacy/` 供学习对照，不是生产前端或 Harness。
+
+Phase 2 的 canonical durable model 已落地：
+
+```text
+Thread → Turn → Run / Attempt → Item → Event
+```
+
+- SQLite schema v3：`turns`、`items`，以及 `turn_id`、`attempt_ordinal`、
+  `resume_count`、per-Run `sequence`。
+- 新 Event 只写一份 slash-delimited canonical 事实；v1 dot Event 由
+  `src/harness/event_projector.py` 纯投影生成。
+- `AgentHarness.start_turn()` 是新入口；`start_run*()` 保留为兼容适配器。
+- v2 API 提供 Turn/Attempt、canonical Event SSE、Item 查询；旧 REST/SSE
+  payload 继续兼容。
+- React 已具备 canonical replay 类型、Item 生命周期重放、retry 分组和
+  Event ID 去重，并会把 durable Turn/Item/Event hydrate 到现有 Run 与消息视图；
+  旧 renderer normalizer 在迁移期继续保留。
+- Electron 启动器会校验 API version/runtime 后再复用已有后端；默认端口被不兼容
+  服务占用时自动选择新的本地端口，避免 UI 误连旧实例。
+
+可靠性切片（2026-08-14）已接入：
+
+- `src/harness/state_machine.py` 定义 canonical Run 状态、合法迁移和终态不可变规则；
+  Store 通过 v1 `status + cancel_requested + result` 投影兼容 `running` /
+  `requires_action`，并支持 `cancelling` / `interrupted` 的可审计语义。
+- Store 的生命周期写入使用 compare-and-set；取消、恢复、完成和失败不会互相覆盖。
+- EventReducer 产生的一组 Action 由 `SessionStore.apply_reducer_actions()` 在一个
+  SQLite 事务内提交，避免 trace、Item、Run 只写了一半。
+- `get_run_bundle()` 通过全量 Event 分页重建工具和来源，不再截断首 1,000 条。
+- 生产前端后端失败时显示真实 offline/degraded 状态；离线演示仅在 Vite 开发环境且
+  显式设置 `VITE_ENABLE_DEMO_FALLBACK=true` 时启用。
+
+Tool 可靠性切片（2026-08-14）已接入：
+
+- `src/harness/tool_runtime.py` 定义 provider-neutral `ToolRuntime`、`ToolOutcome`、
+  `ReplayPolicy` 和规范化参数/hash；生产 Runtime 与兼容 Runtime 都经过同一 intent
+  边界。
+- `SessionStore.tool_intents` 持久化 `intent → effect → settled`，包含 capability
+  hash、保留 Item、幂等键、重放策略、输出 hash、receipt/reference 和 reconciliation
+  证据；相同 Tool call 可安全幂等提交，参数冲突会被拒绝。
+- 进程崩溃、运行时失败或取消竞争遇到未结算效果时，Run 投影为 `interrupted`，v1
+  仍返回 `failed`，但会明确写入 `needs_reconciliation=true`，不会自动重放。
+- 新增 `/api/runs/{run_id}/tool-intents`、`/api/tool-intents/{intent_id}` 和
+  `/api/tool-intents/{intent_id}/reconcile`，用于检查和记录外部效果核对结果。
+- 新增重复参数、崩溃恢复、取消竞争、幂等和 settlement 回归测试。
+
+执行边界切片（2026-08-15）已接入：
+
+- `ToolPolicy.timeout_seconds` 默认冻结为 30 秒，SDK bridge 对所有声明式 Tool 统一施加超时；
+  Python Tool 仍保留自身更短的子进程超时。
+- Run 取消会在 Tool Effect 开始前阻止新的执行；Effect 已开始后的超时或未知结果会
+  fail-closed 为 `effect_unknown`，不会继续把不确定的副作用交给模型自动重放。
+- 这不是通用 Sandbox：Python 线程无法被强制终止，超时后的外部副作用仍需 reconciliation。
+
+Sandbox / replay gate 切片（2026-08-15）已接入：
+
+- `src/sandbox/local_process.py` 为 PythonTool 提供默认的本地进程边界：环境变量过滤、临时
+  cwd、合并输出上限、process group 终止和 best-effort CPU 限制；memory/network/filesystem
+  隔离仍明确标记为不支持。`src/sandbox/docker.py` 提供可选的 Docker backend，增加
+  `network=none`、只读 root、tmpfs、capability drop、no-new-privileges、memory/PID/CPU
+  限制；Docker 不可用时 fail-fast，不静默回退到 local。
+- `ReplayAssessment` / `assess_replay()` 接入 `AgentHarness.retry()`，普通 failed Run 也会
+  检查已结算 Tool；`never` 的已应用效果会阻止重试，`safe` 可重复，
+  `downstream_idempotent` 需要匹配的幂等证据，`verify_before_retry` 支持
+  Tool-specific verifier 和 effect-unknown reconciliation。崩溃发生在 intent 阶段时会
+  结算为 `not_applied`，只有真正进入 effect 的调用才进入人工核对边界。
+
+最近验证基线：后端 295 passed / 1 skipped，前端 91 passed，Electron 9
+passed；生产前端构建与 `make verify` 需在最终门禁中再次运行。
 
 | 模块 | 状态 | 说明 |
 |------|------|------|
@@ -398,3 +474,12 @@
 5. 新增 `src/eval/rag_response_eval.py` 和 `data/rag_response_eval_cases.yaml`，把 response eval 与 retrieval eval 分离，离线评估 citation hit、faithfulness 和 coverage
 6. 新增 RAG 回归测试，覆盖 chunk metadata、citation-ready 输出、index signature、retrieval eval 和 response eval
 7. README、docs/development.md、docs/agent_architecture.md 和 my_own_learning 文档同步说明标准 RAG 的 chunk metadata、citation、index manifest、retrieval eval 和 response eval 指标
+
+### Day 15 — Production Harness Phase 0–1C
+
+1. `AgentHarness` 成为唯一 Run 生命周期拥有者，`RunService` 仅保留兼容别名；Runtime 通过 `ManagedRuntime.execute(TurnRequest)` 接入。
+2. SQLite 迁移加入 `ExecutionSnapshot` 正文/hash 与事件 schema version，并在创建 Run 的同一事务中持久化。
+3. 新 Run 冻结基础 instructions、Plugin/Skill、Tool schema/policy/实现指纹、Provider/model、policy/sandbox profile 和限制；审批 checkpoint 与 Snapshot hash 绑定。
+4. Plugin/Skill 或 Tool 变化不会悄悄影响 queued/审批暂停 Run；能力、Tool 指纹或 checkpoint 不匹配时返回结构化 `capability_mismatch`。
+5. 新增真实 Harness 路径的离线 system benchmark，覆盖完成、失败、审批、取消、重启恢复、Tool mismatch 和 Snapshot mismatch，并接入 `make verify`。
+6. 当前验证：Python `190 passed, 1 skipped`；React `78 passed`；Electron `7 passed`；`make verify` 通过。

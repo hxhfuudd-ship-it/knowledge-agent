@@ -1,0 +1,23 @@
+{
+  "name": "data-analyst",
+  "version": "0.1.0",
+  "description": "Evidence-first data querying, analysis, visualization, and reporting skills for Knowledge Agent.",
+  "author": {
+    "name": "Knowledge Agent"
+  },
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "数据分析工具包",
+    "shortDescription": "查询、分析、可视化并输出可追溯的数据报告。",
+    "longDescription": "为 Knowledge Agent 提供四个可自动组合的标准 Skill：精确查询、探索分析、数据可视化和分析报告。主 Agent 与权限控制仍由宿主 Harness 负责。",
+    "developerName": "Knowledge Agent",
+    "category": "Productivity",
+    "capabilities": [
+      "Read-only querying",
+      "Data analysis",
+      "Data visualization",
+      "Evidence-backed reporting"
+    ],
+    "defaultPrompt": "分析最近十二个月的销售变化，说明主要发现、限制和建议。"
+  }
+}

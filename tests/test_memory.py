@@ -6,6 +6,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
+from src.memory import build_memory_bundle
 from src.memory.short_term import ShortTermMemory
 from src.memory.episodic import EpisodicMemory
 from src.memory.working import WorkingMemory
@@ -39,6 +40,43 @@ def test_short_term():
     mem.clear()
     assert len(mem) == 0
     print("  OK  short term memory (sliding window)")
+
+
+def test_short_term_uses_injected_summarizer():
+    inputs = []
+
+    def summarize(text):
+        inputs.append(text)
+        return "摘要结果"
+
+    mem = ShortTermMemory(max_messages=3, summarizer=summarize)
+    for index in range(4):
+        mem.add("user", "消息%d" % index)
+
+    assert inputs
+    assert mem.summary == "摘要结果"
+
+
+def test_short_term_default_is_deterministic():
+    first = ShortTermMemory(max_messages=3)
+    second = ShortTermMemory(max_messages=3)
+    for index in range(6):
+        first.add("user", "消息%d" % index)
+        second.add("user", "消息%d" % index)
+
+    assert first.summary == second.summary
+
+
+def test_memory_bundle_accepts_short_term_summarizer():
+    bundle = build_memory_bundle(
+        namespace="test",
+        short_term_max_messages=3,
+        short_term_summarizer=lambda _text: "bundle summary",
+    )
+    for index in range(4):
+        bundle["short_term"].add("user", "消息%d" % index)
+
+    assert bundle["short_term"].summary == "bundle summary"
 
 
 def test_episodic():

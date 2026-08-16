@@ -1,7 +1,18 @@
-from .base import Skill, SkillRegistry
-from .data_analysis import DataAnalysisSkill
-from .sql_expert import SQLExpertSkill
-from .report_gen import ReportGenSkill
-from .doc_qa import DocQASkill
+"""Filesystem-backed Agent Skills."""
 
-__all__ = ["Skill", "SkillRegistry", "DataAnalysisSkill", "SQLExpertSkill", "ReportGenSkill", "DocQASkill"]
+from .definition import SkillDefinition, SkillInterfaceMetadata, SkillResources
+from .loader import SkillLoadError, load_skill, load_skills, validate_skill_identifiers
+from .registry import SkillRegistry, build_skill_registry, default_skill_registry
+
+__all__ = [
+    "SkillDefinition",
+    "SkillInterfaceMetadata",
+    "SkillLoadError",
+    "SkillRegistry",
+    "SkillResources",
+    "build_skill_registry",
+    "default_skill_registry",
+    "load_skill",
+    "load_skills",
+    "validate_skill_identifiers",
+]

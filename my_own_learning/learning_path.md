@@ -24,30 +24,31 @@
 ```bash
 make doctor
 make check
-make run-app
+make run-desktop
 ```
 
-## 阶段 2：理解 Agent Core / ReAct 循环
+## 阶段 2：理解 Agent Runtime / SDK 循环
 
 源码入口：
 
-- `src/agent/core.py`
-- `src/llm/client.py`
-- `src/llm/models.py`
+- `src/agent/runtime.py`
+- `src/agent/instructions.py`
+- `src/agent/tool_adapter.py`
+- `src/runs/service.py`
 
 重点理解：
 
-- 用户消息如何进入 Agent。
-- system prompt 如何构建。
-- LLM 如何返回 tool call。
-- Agent 如何执行工具并把 observation 回填给 LLM。
-- 为什么要限制 `max_iterations`。
-- trace 是在什么位置记录的。
+- 用户消息如何变成 Run。
+- instructions、Transcript 和 Skill 如何组装。
+- SDK Runner 如何流式返回 tool / message / handoff event。
+- Runtime 如何规范化为项目自己的 durable event。
+- 为什么要限制 `max_turns`。
+- checkpoint 如何支持审批后恢复。
 
 要能回答：
 
-- ReAct 中 Reason、Act、Observe 分别对应代码里的哪部分？
-- Agent 和 LLM 的边界在哪里？
+- `AgentRuntime` 和 OpenAI Agents SDK 的边界在哪里？
+- 为什么项目只能保留一条生产模型—工具循环？
 - 为什么 Agent 不是简单调用一次模型？
 
 练习：
@@ -127,26 +128,25 @@ make run-app
 - 增加一篇知识库文档。
 - 运行 `make rag-index` 重建索引。
 - 用 UI 或测试验证新内容能被检索到。
-- 跑 `make rag-eval`，观察 citation、context precision 和 MRR。
-- 跑 `make rag-response-eval`，观察 citation hit、faithfulness 和 coverage。
+- 跑 `make retrieval-eval`，观察 citation、context precision 和 MRR。
+- 跑 `make response-eval`，观察 citation hit、faithfulness 和 coverage。
 
 ## 阶段 5：理解 Skills
 
 源码入口：
 
-- `src/skills/base.py`
-- `src/skills/data_analysis.py`
-- `src/skills/sql_expert.py`
-- `src/skills/report_gen.py`
-- `src/skills/doc_qa.py`
+- `src/skills/definition.py`
+- `src/skills/loader.py`
+- `src/skills/registry.py`
 - `skills/*/SKILL.md`
-- `tests/test_agent.py`
+- `tests/test_skill_files.py`
+- `tests/test_api.py`
 
 重点理解：
 
 - Skill 和 Tool 的区别。
-- keyword / embedding / hybrid 路由策略。
-- Skill 如何影响 system prompt 和工具使用倾向。
+- 文件型 Skill 如何被确定性自动路由。
+- Skill 如何注入 instructions 并缩小 Tool 可见范围。
 - 标准 `SKILL.md` 如何描述适用场景、工具和工作流。
 
 要能回答：
@@ -166,9 +166,11 @@ make run-app
 源码入口：
 
 - `src/tools/base.py`
-- `src/agent/core.py`
+- `src/permissions/`
+- `src/agent/tool_adapter.py`
+- `src/runs/permission_requests.py`
 - `tests/test_tools.py`
-- `tests/test_agent.py`
+- `tests/test_permissions.py`
 
 重点理解：
 
@@ -253,13 +255,13 @@ make run-app
 
 源码入口：
 
-- `src/eval/benchmark.py`
-- `src/eval/metrics.py`
-- `src/eval/rag_eval.py`
-- `src/harness/`
-- `data/harness_cases.yaml`
+- `src/evals/trajectory/`
+- `src/evals/retrieval/evaluator.py`
+- `src/evals/response/evaluator.py`
+- `src/evals/metrics.py`
+- `data/trajectory_eval_cases.yaml`
 - `data/rag_eval_cases.yaml`
-- `src/observability.py`
+- `src/runs/events.py`
 - `src/doctor.py`
 - `Makefile`
 - `.github/workflows/ci.yml`
@@ -267,7 +269,7 @@ make run-app
 重点理解：
 
 - Agent 为什么需要 benchmark。
-- Harness 如何用目标、成功标准、执行边界和工具轨迹验证 Agent 是否真的完成任务。
+- Trajectory eval 如何用目标、成功标准、执行边界和工具轨迹验证 Agent 是否真的完成任务。
 - dry-run 和 live benchmark 的区别。
 - trace/span 如何帮助定位工具调用、成本和延迟问题。
 - CI 为什么默认不跑真实模型。
@@ -276,15 +278,15 @@ make run-app
 
 - 为什么 Agent 不能只靠人工试用验证？
 - trace、log、metric 有什么区别？
-- Harness、Eval、Tests 的边界是什么？
+- Trajectory、Retrieval、Response Eval 和 Tests 的边界是什么？
 - `make check` 为什么是项目质量门禁？
 
 练习：
 
 - 新增一个 benchmark case。
-- 新增一个 harness case，写清楚 `goal`、`success_criteria`、`limits`、`expect.ordered_tools` 和 `expect.forbidden_tools`。
-- 跑 `make harness`。
-- 跑 `make rag-eval`。
+- 新增一个 trajectory case，写清楚 `goal`、`success_criteria`、`limits`、`expect.ordered_tools` 和 `expect.forbidden_tools`。
+- 跑 `make trajectory-eval`。
+- 跑 `make retrieval-eval`。
 - 跑 `make benchmark`。
 - 在 UI 里观察一次完整 trace/span。
 

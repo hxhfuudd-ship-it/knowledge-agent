@@ -28,23 +28,25 @@ make doctor
 make check
 ```
 
-启动 UI：
+启动正式桌面 UI：
 
 ```bash
-make run-app
+make run-desktop
 ```
 
 运行 dry-run 评估：
 
 ```bash
-make benchmark
+make trajectory-eval
+make retrieval-eval
+make response-eval
 ```
 
 只有在确实需要真实模型时再运行：
 
 ```bash
 make test-embedding
-make benchmark-live
+make trajectory-eval-live
 ```
 
 ## 分支与提交建议
@@ -59,7 +61,7 @@ make benchmark-live
 ### 通用原则
 
 - 业务代码不要直接读取散落的环境变量，优先通过 `src/config.py` 和 `config/settings.yaml`。
-- 不要把 LLM provider SDK 调用散落到业务模块，统一放在 `src/llm/` adapter 层。
+- 不要把模型 Runtime 或 provider SDK 调用散落到业务模块；OpenAI Agents SDK 只允许出现在 `src/agent/`。
 - 不要在默认测试里调用真实网络、真实 LLM 或下载真实模型。
 - 不要硬编码绝对路径、模型名、数据库路径或 API Key。
 - 新增用户输入入口时必须考虑路径、SQL、代码执行和 prompt 注入风险。
@@ -91,11 +93,11 @@ make benchmark-live
 
 ### 新增 Skill
 
-1. 在 `src/skills/` 新增 Skill。
-2. 明确适用场景、关键词、语义描述和推荐工具集。
-3. 确保 keyword / embedding / hybrid 路由可测试。
-4. 新增或更新 Agent 测试，优先使用 fake embedder / fake LLM。
-5. 在学习文档中说明该 Skill 代表的 Agent 设计模式。
+1. 在 `skills/<skill-name>/SKILL.md` 新增 Skill 定义。
+2. 使用 kebab-case name，并填写 description、`allowed-tools`、keywords 和 instructions。
+3. 确保自动路由、alias 冲突和 Runtime instructions 注入可测试。
+4. 验证 Skill 只能缩小工具可见范围，不能绕过 Permission。
+5. 不要新增重复的 Python Skill 类。
 
 ### 新增 RAG 能力
 
@@ -103,15 +105,15 @@ make benchmark-live
 2. 索引变更必须考虑 manifest 或可恢复机制。
 3. 默认测试使用假 Embedding 或哈希回退。
 4. 真实模型验证放到 `@pytest.mark.embedding` 或显式命令中。
-5. 更新 benchmark case 或检索质量验证说明。
+5. 更新 retrieval / response eval case 或质量验证说明。
 
-### 新增 LLM Provider
+### 新增模型 Provider
 
-1. 在 `src/llm/` 新增 adapter。
-2. 统一输出 `LLMResponse` 和 `ToolCall`。
-3. 适配 tool schema、tool result message、streaming 和 usage。
-4. 通过 fake response 或 mock 测试 adapter 行为。
-5. 更新 `.env.example` 和配置说明。
+1. 在 `src/agent/runtime.py` 的 SDK model 配置边界中接入 provider。
+2. 保持上层只依赖项目自有 `AgentRuntime` 和 `RuntimeEvent`。
+3. 适配 model name、base URL、credential env、streaming 和错误分类。
+4. 通过注入 runner / model 或 mock response 测试，不调用真实网络。
+5. 更新 `.env.example`、`config/settings.yaml` 和 provider 故障提示。
 
 ### 新增 MCP Server
 
@@ -140,7 +142,7 @@ make check
 | 层级 | 目的 | 是否默认运行 |
 |---|---|---|
 | Unit | 工具、配置、纯函数、路径安全 | 是 |
-| Agent Loop | fake LLM + fake tool 验证 ReAct 链路 | 是 |
+| Agent Runtime | 注入 runner / ScriptedRuntime 验证唯一生产执行接口 | 是 |
 | RAG | fake/hash embedding 验证检索流程 | 是 |
 | Embedding | 真实 sentence-transformers / API | 否，显式运行 |
 | Live Benchmark | 真实 Agent/LLM 端到端评估 | 否，显式运行 |

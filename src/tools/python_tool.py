@@ -1,15 +1,30 @@
 """Python 代码执行工具：在受限子进程中执行 Python 代码片段"""
+import ast
 import json
 import logging
-import re
-import subprocess
+import os
 import sys
 from .base import Tool, ToolPolicy
+from ..sandbox import DockerSandbox, DockerSandboxUnavailable, LocalProcessSandbox, ProcessLimits
 
 logger = logging.getLogger(__name__)
 
-FORBIDDEN_MODULES = {"os", "sys", "subprocess", "shutil", "pathlib", "socket", "http", "importlib"}
-FORBIDDEN_BUILTINS = {"exec", "eval", "compile", "__import__", "open", "input", "breakpoint"}
+FORBIDDEN_BUILTINS = {
+    "exec",
+    "eval",
+    "compile",
+    "__import__",
+    "open",
+    "input",
+    "breakpoint",
+    "getattr",
+    "setattr",
+    "delattr",
+    "vars",
+    "dir",
+    "globals",
+    "locals",
+}
 
 RUNNER = r'''
 import contextlib
@@ -36,9 +51,8 @@ class LimitedWriter(io.StringIO):
 
 
 def safe_import(name, globals=None, locals=None, fromlist=(), level=0):
-    root = name.split(".", 1)[0]
-    if root not in ALLOWED_MODULES:
-        raise ImportError("禁止导入模块 %s" % root)
+    if name not in ALLOWED_MODULES:
+        raise ImportError("禁止导入模块 %s" % name)
     return importlib.import_module(name)
 
 safe_builtins = {
@@ -47,7 +61,7 @@ safe_builtins = {
     "sum": sum, "min": min, "max": max, "abs": abs, "round": round,
     "int": int, "float": float, "str": str, "bool": bool,
     "list": list, "dict": dict, "set": set, "tuple": tuple,
-    "isinstance": isinstance, "type": type, "hasattr": hasattr,
+    "isinstance": isinstance,
     "True": True, "False": False, "None": None,
     "__import__": safe_import,
 }
@@ -73,6 +87,21 @@ except Exception as e:
 
 
 class PythonTool(Tool):
+    TIMEOUT_SECONDS = 3
+    timeout_seconds = TIMEOUT_SECONDS
+    MAX_CODE_CHARS = 10000
+    MAX_OUTPUT_BYTES = 12_000
+    SANDBOX_BACKEND = os.getenv("KNOWLEDGE_AGENT_SANDBOX_BACKEND", "local").strip().lower() or "local"
+    if SANDBOX_BACKEND == "local":
+        _sandbox = LocalProcessSandbox()
+    elif SANDBOX_BACKEND == "docker":
+        _sandbox = DockerSandbox(
+            image=os.getenv("KNOWLEDGE_AGENT_SANDBOX_IMAGE", "python:3.12-slim"),
+            pull=os.getenv("KNOWLEDGE_AGENT_SANDBOX_PULL", "0").strip().lower() in {"1", "true", "yes"},
+        )
+    else:
+        raise ValueError("KNOWLEDGE_AGENT_SANDBOX_BACKEND must be local or docker")
+
     name = "python_exec"
     description = (
         "在受限子进程中执行 Python 代码片段并返回输出。适合数据处理、格式转换、简单计算等。\n"
@@ -86,6 +115,7 @@ class PythonTool(Tool):
         destructive=False,
         idempotent=False,
         allowed_scopes=("isolated-python-subprocess",),
+        timeout_seconds=TIMEOUT_SECONDS,
         description="执行模型生成代码，即使有沙箱也属于高风险能力。",
     )
     parameters = {
@@ -99,9 +129,6 @@ class PythonTool(Tool):
         "required": ["code"],
     }
 
-    TIMEOUT_SECONDS = 3
-    MAX_CODE_CHARS = 10000
-
     def execute(self, code: str) -> str:
         if len(code) > self.MAX_CODE_CHARS:
             return "错误：代码过长，最多允许 %d 个字符" % self.MAX_CODE_CHARS
@@ -111,34 +138,64 @@ class PythonTool(Tool):
             return unsafe
 
         try:
-            completed = subprocess.run(
+            completed = self._sandbox.run(
                 [sys.executable, "-I", "-c", RUNNER],
-                input=json.dumps({"code": code}, ensure_ascii=False),
-                capture_output=True,
-                text=True,
-                timeout=self.TIMEOUT_SECONDS,
-                check=False,
+                input_text=json.dumps({"code": code}, ensure_ascii=False),
+                limits=ProcessLimits(
+                    timeout_seconds=self.TIMEOUT_SECONDS,
+                    max_output_bytes=self.MAX_OUTPUT_BYTES,
+                    cpu_seconds=self.TIMEOUT_SECONDS,
+                    memory_bytes=256 * 1024 * 1024,
+                    pids_limit=64,
+                ),
             )
-        except subprocess.TimeoutExpired:
-            return "执行超时：代码运行超过 %d 秒" % self.TIMEOUT_SECONDS
-        except OSError as e:
+        except (OSError, DockerSandboxUnavailable, ValueError) as e:
             logger.error("Python 子进程启动失败: %s", e)
-            return "执行错误: 无法启动 Python 子进程"
+            return "执行错误: 无法启动 Python 沙箱（%s）" % e
 
+        if completed.timed_out:
+            return "执行超时：代码运行超过 %d 秒" % self.TIMEOUT_SECONDS
         output = completed.stdout.strip()
         error = completed.stderr.strip()
+        if completed.output_truncated:
+            output += "\n... (输出过长，已截断)"
         if completed.returncode != 0 and error:
             return "执行错误: %s" % error[:500]
         return output or "(代码执行完毕，无输出)"
 
     @staticmethod
     def _validate_code(code: str) -> str:
-        for mod in FORBIDDEN_MODULES:
-            if re.search(r'\b(?:import|from)\s+%s\b' % re.escape(mod), code):
-                return "错误：禁止导入模块 %s" % mod
+        try:
+            tree = ast.parse(code, mode="exec")
+        except SyntaxError as exc:
+            return "错误：Python 语法无效（第 %s 行）" % (exc.lineno or "?")
 
-        for builtin in FORBIDDEN_BUILTINS:
-            if re.search(r'\b%s\b' % re.escape(builtin), code):
-                return "错误：禁止使用 %s" % builtin
+        for node in ast.walk(tree):
+            if isinstance(node, (ast.Import, ast.ImportFrom)):
+                modules = [alias.name for alias in node.names] if isinstance(node, ast.Import) else [node.module or ""]
+                for module in modules:
+                    if (isinstance(node, ast.ImportFrom) and node.level) or module not in {
+                        "math",
+                        "statistics",
+                        "json",
+                        "re",
+                        "datetime",
+                        "collections",
+                        "itertools",
+                        "functools",
+                        "decimal",
+                        "fractions",
+                    }:
+                        return "错误：禁止导入模块 %s" % (module or "<relative>")
+
+            identifier = None
+            if isinstance(node, ast.Name):
+                identifier = node.id
+            elif isinstance(node, ast.Attribute):
+                identifier = node.attr
+            if identifier and identifier.startswith("_"):
+                return "错误：禁止访问私有或双下划线属性 %s" % identifier
+            if isinstance(node, ast.Name) and node.id in FORBIDDEN_BUILTINS:
+                return "错误：禁止使用 %s" % node.id
 
         return ""

@@ -1,0 +1,23 @@
+runtime:
+  allowed_tools:
+    - "rag_search"
+    - "list_tables"
+    - "describe_table"
+    - "sql_query"
+  required_tools:
+    - "list_tables"
+    - "describe_table"
+    - "sql_query"
+  requires_project: true
+  compatibility_aliases:
+    - "sql_expert"
+    - "sql-expert"
+routing:
+  examples:
+    - "各部门有多少员工？"
+    - "查询上个月已完成订单的 GMV。"
+    - "销量最高的五个产品是什么？"
+  negative_examples:
+    - "为什么最近销售额下降？"
+    - "GMV 是什么？"
+    - "生成一份销售月报。"

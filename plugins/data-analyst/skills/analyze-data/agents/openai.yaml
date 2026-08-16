@@ -1,0 +1,4 @@
+interface:
+  display_name: "数据分析"
+  short_description: "识别趋势、差异和异常，基于已验证数据解释变化与可能原因"
+  default_prompt: "使用 $analyze-data 分析这组数据的趋势、差异、异常和可能原因。"

@@ -1,21 +1,27 @@
-"""短期记忆：对话上下文窗口管理，支持 LLM 压缩"""
+"""短期记忆：对话上下文窗口管理，支持可注入的摘要器。"""
 import logging
-from typing import List, Dict, Optional
 from copy import deepcopy
+from typing import Callable, Dict, List, Optional
+
 from .. import config
 
 logger = logging.getLogger(__name__)
 
 
 class ShortTermMemory:
-    """滑动窗口管理对话历史，超长时用 LLM 压缩早期对话保留关键信息"""
+    """滑动窗口管理对话历史，超长时压缩早期对话。"""
 
-    def __init__(self, max_messages: int = 20, namespace: str = None):
+    def __init__(
+        self,
+        max_messages: int = 20,
+        namespace: Optional[str] = None,
+        summarizer: Optional[Callable[[str], str]] = None,
+    ):
         self.max_messages = max_messages
         self.namespace = namespace or config.get("memory.namespace", "default")
         self.messages: List[Dict] = []
         self._summary: str = ""
-        self._compressor = None
+        self._summarizer = summarizer
 
     def add(self, role: str, content: str):
         self.messages.append({"role": role, "content": content, "namespace": self.namespace})
@@ -28,40 +34,17 @@ class ShortTermMemory:
         self.messages = self.messages[-keep:]
         old_text = self._messages_to_text(old_messages)
 
-        compressor = self._get_compressor()
-        if compressor:
+        if self._summarizer:
             try:
                 prefix = "之前的对话摘要：%s\n\n" % self._summary if self._summary else ""
-                self._summary = compressor(prefix + old_text)
+                self._summary = self._summarizer(prefix + old_text)
                 logger.info("对话已压缩，摘要长度: %d", len(self._summary))
                 return
             except Exception as e:
-                logger.warning("LLM 压缩失败，使用简单截断: %s", e)
+                logger.warning("摘要器调用失败，使用确定性截断: %s", e)
 
         fallback_text = self._messages_to_text(old_messages[-4:])
         self._summary = (self._summary + "\n" + fallback_text).strip()[-500:]
-
-    def _get_compressor(self):
-        if self._compressor is not None:
-            return self._compressor
-        try:
-            from ..llm import create_llm_client
-            llm = create_llm_client()
-
-            def compress(text: str) -> str:
-                resp = llm.chat(
-                    messages=[{"role": "user", "content":
-                        "请用 2-3 句话压缩以下对话的关键信息（保留数据发现、用户偏好、重要结论）：\n\n%s" % text
-                    }],
-                    max_tokens=300,
-                )
-                return resp.text
-
-            self._compressor = compress
-            return compress
-        except Exception as e:
-            logger.warning("LLM 压缩不可用，使用简单截断: %s", e)
-            return None
 
     @property
     def summary(self) -> str:

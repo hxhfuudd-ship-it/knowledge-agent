@@ -691,7 +691,7 @@ Secret/redaction policy applies before Event, Trace, and Eval observation persis
 - approval-paused Attempts remain paused and resume only from a durable checkpoint;
 - orphaned in-progress Attempts fail safely unless the provider/tool checkpoint proves an idempotent resume point;
 - non-idempotent Tool calls are never automatically replayed;
-- Tool calls use stable idempotency keys derived from Run and Item identity, but replay safety additionally requires a declared and enforced replay policy;
+- Tool calls retain a per-Attempt key for compatibility and also use a logical idempotency key derived from Turn, Tool, normalized arguments, and occurrence; replay safety additionally requires a declared and enforced replay policy;
 - cancellation first persists `cancel_requested` and enters `cancelling`, prevents new Tool starts, and attempts to terminate the active Sandbox process;
 - terminal `cancelled` is written only after the Harness proves no effect is active or receives Sandbox termination/Tool settlement; otherwise the Run becomes `interrupted` and requires reconciliation;
 - a terminal assistant Item is committed exactly once;

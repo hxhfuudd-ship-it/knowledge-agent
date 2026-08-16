@@ -1,252 +1,341 @@
-# 标准 Agent 项目架构说明
+# Agent 架构说明
 
-这个项目的目标是用一个完整但轻量的代码库展示标准 Agent 项目通常包含哪些模块，以及各模块之间如何协作。
+本项目使用一条生产 Agent 执行路径，并采用 Claude Code、Codex 等现代 Agent 产品公开使用的通用术语。这里的目标是让目录名直接表达职责，而不是猜测任何产品的私有内部实现。
 
-## 1. 总体分层
+## 1. 生产执行路径
 
 ```mermaid
-flowchart TD
-    UI[Streamlit UI / CLI] --> Agent[Agent Core]
-    Agent --> LLM[LLM Adapter]
-    Agent --> Tools[Tools]
-    Agent --> Skills[Skills]
-    Agent --> Memory[Memory]
-    Agent --> RAG[RAG]
-    Tools --> Data[(SQLite / Files / Web)]
-    RAG --> Vector[(Vector Store)]
-    RAG --> Docs[(Documents)]
-    Agent --> Eval[Eval / Tests]
-    Agent --> MCP[MCP Client / Servers]
-    Agent --> Trace[Observability / Trace]
-    Agent --> Harness[Harness / Standard Runner]
+flowchart LR
+    UI["React / Electron"] --> API["FastAPI transport"]
+    API --> Harness["AgentHarness"]
+    Harness --> Runtime["ManagedRuntime"]
+    Runtime --> SDK["OpenAI Agents SDK Runner"]
+    SDK <--> Model["Model"]
+    SDK --> ToolRuntime["ToolRuntime"]
+    ToolRuntime <--> Tools["Host + revision-bound Tools"]
+    Runtime --> Skills["Skill Registry"]
+    Skills --> HostSkill["Host Skill: doc-qa"]
+    Skills --> Plugins["Plugin Loader"]
+    Plugins --> DataSkills["data-analyst Skills"]
+    Harness <--> Sessions["SessionStore / Transcript"]
+    Harness <--> Snapshot["ExecutionSnapshot"]
+    Harness <--> Permissions["PermissionService"]
+    API --> ProjectService["ProjectService"]
+    ProjectService --> Revisions["Immutable DuckDB revisions"]
+    ProjectService <--> Sessions
+    Harness --> Events["Durable Runtime Events"]
+    ToolRuntime <--> Sessions
+    ToolRuntime --> Reconcile["Reconciliation"]
+    Events --> UI
 ```
 
-## 2. Agent Core
+关键约束：
 
-位置：`src/agent/core.py`
+- `src/harness/service.py`（`AgentHarness`）是唯一生产 Run 生命周期拥有者；`RunService` 只是兼容 import alias。
+- `src/agent/runtime.py` 是唯一生产模型—工具循环适配器。
+- OpenAI Agents SDK 是 `src/agent/` 内部实现细节。
+- FastAPI 只负责 REST、SSE、schema 和 HTTP 错误映射。
+- Runtime 事件先持久化，再通过 SSE 发布；前端不伪造执行步骤。
+- Electron 只复用通过 API version/runtime 握手的本地后端；默认端口被其他
+  服务占用时使用新的 loopback 端口，并通过受限 IPC 把地址交给 renderer。
+- `legacy/` 中的旧 ReAct 与 LLM adapter 不被生产代码导入。
 
-职责：
+## 2. 标准术语
 
-- 维护对话上下文。
-- 构建 system prompt。
-- 调用 LLM。
-- 识别 tool call。
-- 执行工具并把 observation 回填给 LLM。
-- 限制最大循环次数，避免无限调用。
+| 名称 | 在本项目中的含义 |
+|---|---|
+| Agent | 一组 instructions、model 配置、Tools 和运行行为 |
+| Runtime | 执行一次模型—工具循环的唯一入口 |
+| Session | 可持久化、可重新打开并继续的会话 |
+| Project | 一个用户选择的本地文件夹；拥有多个 Thread 和独立数据修订 |
+| Project revision | 一次成功扫描生成的不可变 DuckDB + Catalog 快照 |
+| Transcript | Session 中按顺序保存的对话上下文 |
+| Run | 一条用户消息触发的一次执行尝试 |
+| Tool | 模型可选择的原子能力 |
+| Command | 用户显式选择的指令或工作流；不是模型自动选择的 Tool |
+| Permission | 工具执行前的 `allow`、`ask` 或 `deny` 决策 |
+| Sandbox | 对进程、文件系统或资源实际施加的执行边界 |
+| Skill | 针对某类任务按需注入的 instructions 和允许工具范围 |
+| Hook | 绑定真实生命周期事件的确定性扩展点 |
+| Subagent | 具有隔离上下文、单独执行的 Agent 实例 |
+| Plugin | 通过 manifest 发现、可独立分发的扩展包；可贡献 Skills 与资源，但不自动拥有主 Agent 或工具权限 |
+| MCP | 外部 tools、resources 和 prompts 的协议边界 |
+| Worktree | 与 Agent 任务关联的隔离源码工作区 |
+| Telemetry | trace、span、usage、latency 和 error 观测 |
+| Eval | 对结果、轨迹、检索或回答质量的可复现验证 |
 
-标准 Agent 一般都会有类似的控制循环：
+本项目的 Harness 是项目拥有的 `src/harness/` 运行外壳；OpenAI Agents SDK 只是其中的 Runtime/Provider 适配实现。需要验证的具体行为使用 `evals` 表达。
 
-1. 用户输入。
-2. 组装上下文。
-3. LLM 思考并决定是否调用工具。
-4. Agent 执行工具。
-5. LLM 根据工具结果生成最终回答。
+## 3. 目录与职责
 
-## 3. LLM Adapter
-
-位置：`src/llm/`
-
-职责：
-
-- 屏蔽不同模型供应商的 API 差异。
-- 把工具 schema 转换成不同 provider 需要的格式。
-- 把 provider 原始响应标准化成统一的 `LLMResponse` 和 `ToolCall`。
-
-标准项目不应该把 Anthropic/OpenAI 的 SDK 调用散落在业务代码里，而应该集中在 adapter 层。
-
-## 4. Tools
-
-位置：`src/tools/`
-
-职责：
-
-- 封装原子能力，比如 SQL 查询、文件读取、计算、搜索、图表生成、Python 执行。
-- 每个 Tool 提供统一的 name、description、parameters、execute 接口。
-- 工具层必须做输入校验和安全边界控制，不只依赖 prompt 约束。
-
-本项目已经包含：
-
-- `sql_query`：只允许 SELECT。
-- `read_file` / `list_files`：限制在知识库目录下。
-- `python_exec`：子进程沙箱、超时、模块白名单。
-- `calculator`：AST 数学表达式求值。
-- `csv_import`：路径和表名校验。
-
-### Tool Permissions
-
-标准 Agent 不能只把工具暴露给模型，还要在 runtime 层判断工具是否安全可执行。OpenAI Agents SDK 的 guardrails / human-in-the-loop、Anthropic Claude Code 的权限架构，以及 MCP 的 tool annotations 都体现了同一个原则：工具 schema 只是“怎么调用”，权限策略才是“能不能调用”。
-
-本项目在 `src/tools/base.py` 增加了 `ToolPolicy`：
-
-- `risk_level`：`low` / `medium` / `high`。
-- `requires_confirmation`：高风险工具是否需要用户确认。
-- `read_only` / `destructive` / `idempotent` / `external_access`：描述工具行为。
-- `allowed_scopes`：声明工具允许访问的资源边界。
-
-Agent 执行工具前会进行权限检查：
-
-- 默认 `agent.enforce_tool_permissions=false`：只审计，不阻断，适合学习和 demo。
-- 开启 `agent.enforce_tool_permissions=true`：需要确认的工具必须出现在 `approved_tools` 中。
-- 每次工具调用都会在 `tool_calls` 和 `trace` 中记录 policy、风险等级、审批状态和权限检查结果。
-
-示例：
-
-```yaml
-agent:
-  enforce_tool_permissions: true
-  approved_tools: ["python_exec"]
+```text
+src/
+├── agent/          # 唯一生产 Runtime、instructions、SDK Tool bridge
+├── harness/        # AgentHarness 生命周期、事件归约、Snapshot 与恢复边界
+├── sessions/       # Session 持久化与 Transcript 组装
+├── projects/       # 文件夹 Project、扫描、Catalog、DuckDB 修订与查询边界
+├── runs/           # Run 调度、事件、审批、取消、恢复
+├── api/            # REST / SSE transport 与兼容导出
+├── tools/          # 原子业务能力
+├── permissions/    # allow / ask / deny 决策
+├── sandbox/        # 共享 sandbox 边界（local 默认，Docker 可选）
+├── skills/         # 宿主与 Plugin Skill 的定义、加载、Registry
+├── hooks/          # 保留的生命周期扩展边界
+├── commands/       # 保留的用户显式工作流边界
+├── plugins/        # .codex-plugin manifest 发现与校验
+├── subagents/      # 保留的隔离 Agent 执行边界
+├── worktrees/      # 保留的隔离源码工作区边界
+├── mcp/            # MCP client
+├── memory/         # Memory 实现；摘要器必须显式注入
+├── rag/            # 文档加载、索引、检索、确定性重排
+├── telemetry/      # 保留的共享观测边界
+└── evals/
+    ├── trajectory/ # 任务轨迹与 benchmark
+    ├── retrieval/  # RAG 检索质量
+    └── response/   # grounded response 质量
 ```
 
-当前风险分级：
+顶层内容目录：
 
-| 工具 | 风险 | 原因 |
-|---|---|---|
-| `calculator` / `list_files` / `rag_search` / `rag_index_stats` | low | 只读或纯计算 |
-| `sql_query` / `read_file` / `web_search` / `create_chart` | medium | 涉及数据库、文件、外网或 artifact |
-| `python_exec` / `csv_import` / `rag_reindex` | high | 代码执行、写数据库或写索引，需要显式确认 |
+- `skills/doc-qa/`：宿主级文档问答 Skill。迁移期保留的旧数据 Skill 会在对应 Plugin Skill 存在时从生产 Registry 中移除。
+- `plugins/data-analyst/`：已启用的 Plugin 内容包，通过 `.codex-plugin/plugin.json` 声明并贡献四个数据分析 Skills。
+- `legacy/`：旧 ReAct、LLM adapter、多 Agent、Python Skill 类和 Streamlit 归档。
 
-## 5. Skills
+依赖方向始终是“主 Agent / Runtime 加载 Plugin 能力”。唯一主 Agent 位于 `src/agent/`；`plugins/data-analyst/skills/*/agents/` 中的 YAML 是界面与宿主运行元数据，不是可执行 Agent，也不会创建第二套模型—工具循环。
 
-位置：`src/skills/`、`skills/*/SKILL.md`
+## 4. Agent Runtime
 
-职责：
+位置：`src/agent/`
 
-- 表达比工具更高层的能力，例如数据分析、报告生成、文档问答。
-- 包含专用 system prompt、关键词/语义路由信息、推荐工具集。
-- 用 `SKILL.md` 文件沉淀每个 Skill 的适用场景、工作流、工具规范和示例问题。
+- `runtime.py` 定义项目自己的 `AgentRuntime` Protocol 和生产 `OpenAIAgentsRuntime`。
+- `instructions.py` 保存基础 Agent instructions。
+- `tool_adapter.py` 将项目 Tool 转成 SDK FunctionTool，并规范化工具输出。
 
-Tool 是“能做什么”，Skill 是“如何组织一组工具完成某类任务”。
+`AgentHarness` 只依赖项目拥有的 `ManagedRuntime.execute(TurnRequest)`；旧 Runtime 通过显式 `LegacyRuntimeAdapter` 兼容。测试和离线 system benchmark 使用相同边界的 `ScriptedRuntime`，因此不需要构造第二套 Agent 或 LLM 循环。
 
-本项目把 Skill 分成两层：
+## 5. Sessions、Transcript 与 Runs
 
-- `src/skills/`：运行时代码层，Agent 用它做路由和 prompt 注入。
-- `skills/`：文件系统说明层，面向学习、复用和后续标准 Agent Skills 演进。
+位置：`src/sessions/`、`src/runs/`
 
-## 6. RAG
+- `SessionStore` 保留当前 SQLite 表、列、索引和事务边界。
+- `Transcript` 按稳定顺序组装历史消息、附件上下文和当前 prompt。
+- `AgentHarness` 创建、派发、取消、重试并恢复 Run；`api.state.run_service` 仅保留为兼容别名。
+- Runtime 事件必须先写入 Store，再被 SSE 读取和发布。
+- 人工审批使用可序列化 RunState / checkpoint；客户端传入的工具名不能自行授权。
 
-位置：`src/rag/`
+外部 API 仍沿用 `thread` 命名以保持兼容；内部概念统一称为 Session。
 
-职责：
+### 5.2 Canonical Thread / Turn / Attempt / Item / Event
 
-- 文档加载。
-- 文本切片。
-- Embedding。
-- 向量存储。
-- 向量检索 + BM25 混合检索。
-- 重排序。
-- 为 chunk 生成稳定 `chunk_id`、`chunk_hash`、`section` 和 `citation`。
-- 检索结果带 source、score、chunk_id、citation，便于 Agent 基于证据回答。
-- 作为工具暴露给 Agent。
+Phase 2 的持久化模型把一次用户意图与一次执行尝试明确分开：
 
-标准 RAG 项目需要关注索引生命周期、引用来源和评估：文档变更后要能重建或增量更新；chunk schema、chunk 配置或 embedding 模型变化后也要避免复用旧索引；回答要能追溯到检索片段；评估要同时看命中率、召回率、上下文精度和关键词覆盖。本项目使用 manifest 记录 schema version、chunk 配置、embedding 模型和文档签名，避免旧索引长期失效。
+```text
+Thread
+└── Turn（一次用户意图）
+    ├── user_message Item
+    └── Run / Attempt 1..n
+        ├── agent_message / tool_call / approval_request / source / artifact Items
+        └── canonical Events（per-Run sequence）
+```
 
-当前项目把 RAG 分成两条清晰路径：
+重试只创建同一 Turn 下的新 Attempt；审批恢复只增加原 Run 的
+`resume_count`，不增加 `attempt_ordinal`。SQLite schema v3 负责确定性回填旧
+数据，`SessionStore.create_turn_with_message_and_run()` 保证 Message、Turn、首个
+Run 和 user Item 在一个事务中创建。
 
-- `rag_search`：只读查询路径，只负责检索和重排，不在问答过程中重建索引。
-- `rag_reindex` / `make rag-index`：维护路径，负责写入索引和 manifest，属于需要确认的高风险操作。
-- `rag_index_stats`：只读查看索引状态，便于排查和教学。
+新写入的 Event 使用 slash-delimited canonical 名称并带 `sequence`、`turn_id`、
+`item_id`；旧 REST/SSE 看到的 dot 名称由唯一
+`src/harness/event_projector.py` 投影得到，不会双写两份事件。Event.id 仍是
+SSE 的全局重连游标，sequence 只负责 Run 内重放顺序。
 
-这种拆分更接近标准工程做法：问答路径尽量稳定、可缓存、可审计；索引变更则走显式维护命令，避免“用户提个问题就顺手改索引”。
+### 5.3 Run lifecycle 与并发写入
 
-## 7. Memory
+`src/harness/state_machine.py` 是唯一的状态迁移定义：
 
-位置：`src/memory/`
+```text
+queued → in_progress → waiting_for_approval → in_progress
+                    ├→ completed / failed
+                    ├→ cancelling → cancelled / interrupted
+                    └→ interrupted
+```
 
-职责：
+SQLite 仍保留 v1 的 `status` 列，因此 `cancelling` 由
+`running + cancel_requested` 投影，`interrupted` 由 `failed` 加
+`effect_unknown / needs_reconciliation` 结构化结果投影。终态不可重新打开。
+`SessionStore` 的生命周期更新使用 compare-and-set；`EventReducer` 输出的一组
+Action 通过 `apply_reducer_actions()` 在同一事务中写入 Event、Item、Approval 和
+Run，避免半写入。
 
-- 短期记忆：当前对话窗口。
-- 长期记忆：跨会话持久化信息。
-- 情景记忆：历史交互摘要。
-- 工作记忆：当前任务执行步骤。
+### 5.1 ExecutionSnapshot
 
-标准 Agent 项目通常不会只保存原始 messages，还会把长期偏好、历史发现和任务状态分开管理。本项目按四层 memory 组织：
+每个新 Run 在创建事务中冻结一份不可变的 `ExecutionSnapshot`，保存本次执行实际使用的基础 instructions、启用的 Plugin/Skill 声明、Tool schema/policy/实现指纹、Provider/model 配置（仅保留 credential reference）、policy/sandbox profile 和循环限制。
 
-- `ShortTermMemory`：保存当前对话窗口，超长时压缩早期内容。
-- `LongTermMemory`：保存跨会话偏好、事实和洞察，支持向量召回、category、tags、importance、namespace。
-- `EpisodicMemory`：保存历史交互摘要，按 namespace 隔离项目。
-- `WorkingMemory`：保存当前任务步骤和中间结果，不做长期持久化。
+- queued、running、审批暂停和 retry Run 不重新读取 live Plugin Registry。
+- retry 默认复制来源 Run 的 Snapshot；需要最新能力时必须显式创建新的执行尝试。
+- SDK checkpoint 与 Snapshot hash 绑定；hash、Tool schema、policy 或实现指纹不一致时返回结构化 `capability_mismatch`，不静默替换能力。
+- Snapshot 正文只供 Harness 恢复和审计，v1 REST/SSE 不直接暴露。
+- Project Run 的 schema v2 Snapshot 额外冻结 `project_id`、root/revision/catalog hash、
+  DuckDB engine 和表名集合；Runtime 只能用这些身份由宿主解析对应修订。
 
-Agent 构建 prompt 时只注入与当前问题相关的长期记忆和最近情景记忆，避免把所有历史无差别塞进上下文。
+### 5.4 Folder-backed Project
 
-## 8. MCP
+`ProjectService` 是本地文件夹数据生命周期的唯一应用服务：Electron 只通过受限
+directory-picker IPC 返回用户选择的路径；服务端规范化路径、异步扫描 CSV/Parquet，
+在 app-data 下建立不可变 DuckDB revision，并将成功修订原子设为 active。源文件夹
+保持只读，扫描失败不会替换上一份可用修订。
 
-位置：`src/mcp/`、`mcp_servers/`
+Project Thread 在创建时永久绑定 `project_id`。新 Run 把当时的 active revision 写入
+Run 与 ExecutionSnapshot；retry 继续使用来源 Run 的 revision。共享
+`ProjectToolFactory` 同时用于 Snapshot 构建和 Runtime 执行，只在 Project context
+存在时提供 `list_tables`、`describe_table`、`sql_query`。Recent Thread 不会获得
+`default.db` 或 `csv_import` 的隐式数据上下文。
 
-职责：
+## 6. Tools、Permissions 与 Sandbox
 
-- 用标准协议把外部数据源或能力暴露给 Agent。
-- Client 负责连接、发现工具、调用工具。
-- Server 负责封装数据库、知识库等资源。
+这三个概念不能混在一起：
 
-MCP 的价值是让 Agent 可以接入更多外部系统，同时保持工具发现和调用方式一致。
+- Tool schema 说明“如何调用”。
+- Permission 决定“当前是否允许调用”。
+- Sandbox 限制“即使允许调用，实际最多能影响什么”。
 
-当前项目的 MCP 已补齐一版“标准学习骨架”：
+`src/permissions/` 是权限决策的唯一来源。当前真实行为包括低风险允许、高风险请求确认，以及持久化的批准 / 拒绝。`src/sandbox/` 为 PythonTool 提供显式的本地进程 profile，并支持通过 `KNOWLEDGE_AGENT_SANDBOX_BACKEND=docker` 切换到 Docker profile；其他 Tool 仍使用各自的资源范围校验，不能把这套边界描述成所有 Tool 都默认拥有的通用隔离。
 
-- `initialize` / `notifications/initialized`
-- `tools/list` / `tools/call`
-- `resources/list` / `resources/read`
-- `prompts/list` / `prompts/get`
-- `outputSchema` 与 `structuredContent`
-- `annotations`：声明 `readOnlyHint`、`destructiveHint`、`idempotentHint`、`openWorldHint`
-- JSON-RPC 标准错误返回
+### 6.1 Tool intent / effect / settlement
 
-这使得它不只是“能跑”，而是更接近标准 MCP 项目该有的结构。
+工具调用不是一次不可观察的函数调用，而是 Harness 管理的三阶段协议：
 
-## 9. Observability
+1. `intent`：在 Tool 真正执行前写入工具名、规范化参数及 hash、执行快照 hash、预留的 Tool Item、幂等键和 `replay_policy`。
+2. `effect`：ToolRuntime 通过具体 Tool / Sandbox 执行外部效果；这一阶段不会直接修改 Run 的终态。
+3. `settlement`：原子写入成功/失败、输出 hash、receipt/reference 和最终 Item 状态。
 
-位置：`src/observability.py`、`src/agent/core.py`
+当前实现位于 `src/harness/tool_runtime.py` 与 `SessionStore.tool_intents`。ToolPolicy 的
+`timeout_seconds` 会被冻结在 Tool capability snapshot 中，并由 SDK bridge 统一施加；Run
+取消在 Effect 开始前会阻止新的 Tool 执行。canonical Event
+依次使用 `tool/intent`、`tool/effect`、`tool/settled`；旧 v1 客户端仍可看到
+兼容的 Tool Event。`safe`、`downstream_idempotent`、`verify_before_retry` 和 `never`
+是唯一允许的重放策略。
 
-职责：
+`AgentHarness.retry()` 会先运行 `assess_replay()`：普通失败 Run 也会检查已经结算的
+Tool，避免“模型失败但副作用已应用”时再次执行。`verify_before_retry` 只能通过宿主注册的
+Tool-specific verifier 放行；对 `effect_unknown` 的 verifier 结果会先写入一次
+reconciliation，再重新评估重试资格。这一步是重试资格校验，不是第二套模型循环，也不会
+自动调用 Tool 的 `execute()` 作为 verifier。`downstream_idempotent` 只有在 settlement
+中记录了与原 intent 匹配的 `idempotency_key_enforced=true` 证据时才会放行。
+这里的 retry 是在同一 Turn 下创建新的 Attempt 并重新运行模型，不是逐 Tool 的确定性
+replay。每个 intent 同时保留兼容的 per-Attempt `idempotency_key`，以及基于 Turn、Tool、
+规范化参数和调用序号生成的 `logical_idempotency_key`；当重试能够匹配源 Attempt 的同一
+Tool 调用时，Harness 会复用后者，供下游 API 做跨 Attempt 去重。若模型在重试中产生了
+全新的 Tool 调用，则会分配新的逻辑键，不能把语义不同的操作误合并。
 
-- 记录每次 Agent run 的 LLM 调用次数、耗时和 token usage。
-- 记录工具调用次数、耗时、成功状态和输出预览。
-- 在 API/UI 返回 trace，便于解释 Agent 为什么慢、调用了什么、成本大概是多少。
+超时发生在 Effect 已开始之后时，底层线程不能被 Python 强制终止，Tool 会以
+`effect_unknown` 结算并要求 reconciliation；因此 Harness 不会把超时误报成可安全重放的
+普通失败。
 
-生产级 Agent 一般需要 trace / latency / token / tool audit，这些信息是调试、优化成本和排查幻觉的重要基础。
+如果进程在可能产生外部效果后崩溃、取消或无法完成 settlement，Run 会投影为
+`interrupted`（v1 仍显示 `failed`），并带 `needs_reconciliation=true`。只有已经进入
+`effect` 的 intent 才会进入这个未知边界；仍停留在 `intent` 的调用会被明确结算为
+`not_applied`。未知效果默认不会自动重放；宿主可以注册 Tool-specific verifier，或操作员
+先通过 `/api/runs/{run_id}/tool-intents` 查看 intent，再用
+`POST /api/tool-intents/{intent_id}/reconcile` 记录 `applied`、`not_applied`、
+`failed` 或 `cancelled` 的证据。只有核对完成且 replay gate 放行时，Harness 才允许创建
+新的 retry Attempt；历史 Run 本身永远不会被重新打开。
 
-本项目当前的 trace 已从“平铺事件”升级成“trace + spans”：
+## 7. Skills 与 Plugins
 
-- 每次 run 一个 `trace_id`。
-- 根 span 表示整个运行，类型为 `run`。
-- LLM、tool、error 都作为 child span，带 `span_id` 和 `parent_id`。
-- `events` 仍保留为兼容字段，但学习和 UI 展示优先看 `spans`。
+位置：`skills/`、`plugins/`、`src/skills/`、`src/plugins/`
 
-这更接近主流 tracing 体系，也更适合做轨迹分析和面试讲解。
+- 宿主级 `doc-qa` 由 `skills/doc-qa/SKILL.md` 提供，负责知识库文档、业务规则和指标定义等来源约束问题。
+- `data-analyst` Plugin 提供 `query-data`、`analyze-data`、`visualize-data` 和 `write-analysis-report`，分别负责精确查询、探索分析、图表和正式分析报告。
+- Plugin Skill 的 `SKILL.md` 使用标准发现字段 `name`、`description`；详细流程保留在正文，references、scripts、assets 和 evaluations 作为同一 Skill 的受限资源被校验和索引。
+- `agents/openai.yaml` 仅承载展示名称、简介和默认示例等 UI 元数据；`agents/knowledge-agent.yaml` 承载本宿主的工具范围、兼容 alias 和路由样例。两者都不代表运行时 Agent。
+- Plugin loader 发现 `plugins/*/.codex-plugin/plugin.json`，验证名称、版本、Skill 路径、重复标识和目录边界，再将不可变定义交给 Skill Registry。
+- Registry 合并宿主与启用的 Plugin Skills；Plugin 替代能力存在时，不再把迁移期旧版 `data-analysis`、`sql-expert` 和 `report-generation` 注册为重复能力。
+- Runtime 根据用户任务自动激活相关 Skill 并注入其 instructions；前端能力卡片只发送自然语言 prompt，不提供手动 Skill 模式切换。
+- Skill 只会缩小或建议 Tool 范围。Permission 仍是 `allow`、`ask`、`deny` 的唯一决策来源，Plugin manifest 和 Skill instructions 都不能授权工具。
 
-## 10. Evaluation & Tests
+当前 Plugin loader 只发现和验证声明式内容，不执行 Plugin 任意代码、不安装依赖，也不创建额外模型循环。Skill scripts 只是受作用域约束的资源，必须通过明确的宿主包装器和现有权限 / sandbox 边界才能执行。
 
-位置：`src/eval/`、`tests/`
+## 8. Durable Events 与前端
 
-职责：
+React Workbench 以 canonical Items/Events 作为最终重放事实（迁移期保留 v1
+normalizer），根据后端持久化事件显示执行过程，包括：
 
-- 单元测试：验证工具、RAG、Memory、Agent 主循环。
-- 基准测试：验证工具选择、关键词、响应质量等。
-- CI 质量门禁：一条命令稳定运行默认测试。
+- Skill 选择。
+- Runtime step。
+- Tool start / result / error。
+- Permission request / decision。
+- Source、artifact 和 handoff。
+- Run completed / failed / cancelled。
 
-本项目默认测试 mock 真实 embedding，避免 CI 依赖模型下载；真实 embedding 测试通过 `make test-embedding` 显式开启。
+前端重放规则：按 Attempt ordinal 分组、按 Run sequence 排序、按 Event.id 去重；
+最终 Item 覆盖流式 delta，retry 保留在同一 Turn 下，且不伪造 reasoning/plan Item。
+前端 `useAgentWorkspace` 先保留 v1 Run/SSE 兼容视图，再按准确的 `turn_id` 或
+`trigger_message_id` hydrate canonical Turn；durable Items 会投影 Tool、Approval、
+Source、Artifact 和最终 Agent Message。canonical 查询失败不会把健康的 v1 连接
+错误标记为离线。
 
-## 11. Harness
+重新打开 Session 时，同一组事件必须生成相同顺序和相同 ID 的活动步骤。没有事件日志时，不根据 Run 状态虚构“分析任务”或“生成回答”步骤。
 
-位置：`src/harness/`、`data/harness_cases.yaml`
+## 9. Evals
 
-职责：
+位置：`src/evals/`
 
-- 把任务目标、成功标准、执行边界、Agent 输入、最终输出、工具轨迹、artifact、skill、trace、耗时统一收集。
-- 支持 dry-run 脚本化 LLM，保证不依赖真实模型也能验证 Agent loop。
-- 支持 live 模式，用真实 Agent / LLM 跑端到端场景。
-- 校验必须工具、禁止工具、工具顺序、工具次数、关键词、来源、skill、artifact 和耗时边界，作为 demo、回归和评估的共同入口。
+- `trajectory` 校验 required / forbidden / ordered tools、调用次数、Skill、source、artifact、耗时和 iteration 限制。
+- `retrieval` 评估命中、召回、上下文精度、关键词覆盖和 MRR。
+- `response` 评估回答是否被检索上下文支撑。
+- `system` 通过真实 `AgentHarness`、SQLite、审批和恢复路径评估完成、失败、取消、重启恢复及 Snapshot mismatch。
+- dry-run 使用实现 `ManagedRuntime.execute()` 的 `ScriptedRuntime`。
+- live eval 实例化或注入生产 `OpenAIAgentsRuntime`；不会调用 legacy Agent。
 
-标准 Agent 项目通常需要这样的 harness：否则只能靠人工试问，无法稳定复现“Agent 是否按正确路径把任务完成”。OpenAI Agents SDK、LangSmith/AgentEvals、Google ADK 等体系都会强调 run/trace、trajectory 和最终结果校验；本项目用轻量自研方式保留这些核心思想。
+常用命令：
 
-## 12. Production Checklist
+```bash
+make trajectory-eval
+make retrieval-eval
+make response-eval
+make system-benchmark
+```
 
-一个更接近生产标准的 Agent 项目通常还需要：
+带 `-live` 的命令会调用真实模型，只应在明确配置凭据并接受成本时运行。
 
-- 更严格的权限模型和用户确认机制。
-- 工具调用审计日志。
-- Prompt 注入防护与上下文来源标注。
-- RAG 检索质量评估集。
-- LLM 调用重试、超时、成本统计。
-- 可观测性：trace、latency、token usage。
-- 部署配置：容器、环境变量、密钥管理。
-- CI：测试、lint、类型检查、安全扫描。
+## 10. 扩展边界状态
+
+| 包 | 当前状态 |
+|---|---|
+| `hooks` | Contract；支持标准生命周期名称和确定性匹配，执行器仍由宿主接入 |
+| `commands` | Contract；显式 Slash Command 可解析并展开为 Harness prompt，未绕过主 Runtime |
+| `plugins` | Active；发现并校验 `.codex-plugin/plugin.json`，当前加载 `data-analyst` 的四个 Skills；不执行任意 Plugin 代码 |
+| `subagents` | Contract；可创建隔离、可追踪 Subagent request，Runner 仍由宿主显式接入 |
+| `worktrees` | Reserved；没有执行 Git 操作 |
+| `sandbox` | Partial；local 默认提供进程边界，Docker 可选提供 network/filesystem/resource boundary；其他 Tool 仍需各自接入 |
+| `telemetry` | Reserved；当前 durable Run events 仍是 source of truth |
+
+`hooks`、`commands`、`subagents` 现在提供不可变的宿主契约和确定性 Registry，但并不创建第二套 Agent loop：Hook 必须经宿主执行器与 Sandbox，Command 只展开为普通 Harness prompt，Subagent 只生成显式隔离请求。`plugins` 的实现范围仍为 manifest / Skill 发现和校验；主 Agent、Run 生命周期、权限、Session 与工具仍由宿主拥有。
+
+## 11. Legacy 边界
+
+`legacy/` 保存旧实现以便学习和对照，但遵守两条硬规则：
+
+1. `src/` 不得导入 `legacy/`。
+2. 默认 Make、API、Web 和 Electron 命令不得执行 legacy ReAct 或 Streamlit。
+
+`make run-app` 仅作为旧命令名兼容入口，现在启动 React Web 界面。
+
+## 12. 架构验收
+
+```bash
+make compile
+make lint
+make test
+cd frontend && npm test
+cd frontend && npm run build
+git diff --check
+```
+
+`tests/test_architecture.py` 另外保证：
+
+- SDK import 只出现在 `src/agent/`。
+- 生产源码不导入 `legacy/` 或旧包名。
+- `src/agent/runtime.py` 是唯一生产 model-tool loop。
+- Plugin loader 只能发现和校验受支持的 manifest / Skill 内容，Reserved 扩展包没有伪造实现。
+- Streamlit 不会重新成为产品入口。

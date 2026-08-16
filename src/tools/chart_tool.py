@@ -1,7 +1,7 @@
 """数据可视化工具：生成图表并保存为图片"""
-import json
 import logging
 from pathlib import Path
+from uuid import uuid4
 from .base import Tool, ToolPolicy
 
 logger = logging.getLogger(__name__)
@@ -83,7 +83,9 @@ class ChartTool(Tool):
 
         OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
         safe_title = "".join(c if c.isalnum() or c in "-_" else "_" for c in title)[:40]
-        filepath = OUTPUT_DIR / ("%s.png" % safe_title)
+        if not safe_title:
+            safe_title = "chart"
+        filepath = OUTPUT_DIR / ("%s_%s.png" % (safe_title, uuid4().hex[:8]))
         fig.savefig(filepath, dpi=120)
         plt.close(fig)
 

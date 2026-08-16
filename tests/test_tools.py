@@ -60,6 +60,7 @@ def test_sql_tool_reject():
     assert "错误" in sql.execute(sql="DROP TABLE users")
     assert "错误" in sql.execute(sql="DELETE FROM users")
     assert "错误" in sql.execute(sql="INSERT INTO users VALUES (1)")
+    assert "错误" in sql.execute(sql="SELECT 1; SELECT 2")
     print("  OK  sql reject dangerous queries")
 
 
@@ -67,7 +68,17 @@ def test_sql_tool_query():
     sql = SQLTool()
     result = sql.execute(sql="SELECT 1 AS test_col")
     assert "test_col" in result
+    alias_result = sql.execute(query="SELECT 2 AS query_col")
+    assert "query_col" in alias_result
     print("  OK  sql basic query")
+
+
+def test_sql_tool_readonly_connection():
+    sql = SQLTool()
+    result = sql.execute(sql="SELECT COUNT(*) AS table_count FROM sqlite_master")
+    assert "table_count" in result
+    assert "错误" in sql.execute(sql="PRAGMA user_version")
+    print("  OK  sql readonly + select-only boundary")
 
 
 def test_file_list():
@@ -100,6 +111,19 @@ def test_python_tool_sandbox():
     print("  OK  python sandbox blocks dangerous ops")
 
 
+def test_python_tool_blocks_dunder_reflection_escape():
+    py = PythonTool()
+    result = py.execute(
+        code="""
+for candidate in (()).__class__.__base__.__subclasses__():
+    if candidate.__name__ == "catch_warnings":
+        builtins = candidate.__init__.__globals__["__builtins__"]
+        print(builtins["__" + "import__"]("os").getcwd())
+"""
+    )
+    assert "禁止访问私有或双下划线属性" in result
+
+
 def test_python_tool_timeout():
     py = PythonTool()
     result = py.execute(code="while True:\n    pass")
@@ -119,6 +143,16 @@ def test_chart_tool_bad_data():
     result = c.execute(chart_type="bar", title="test", data={"labels": ["a"], "values": []})
     assert "错误" in result
     print("  OK  chart tool rejects bad data")
+
+
+def test_chart_tool_generates_unique_artifacts():
+    c = ChartTool()
+    first = c.execute(chart_type="bar", title="test", data={"labels": ["a"], "values": [1]})
+    second = c.execute(chart_type="bar", title="test", data={"labels": ["a"], "values": [1]})
+    assert "图表已生成" in first
+    assert "图表已生成" in second
+    assert first != second
+    print("  OK  chart tool generates unique artifact paths")
 
 
 def test_csv_import_safety_rejects_bad_inputs():

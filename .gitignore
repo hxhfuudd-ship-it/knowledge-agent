@@ -22,6 +22,13 @@ data/benchmark_report.md
 data/harness_report.md
 data/rag_eval_report.md
 data/charts/
+data/agent_app.db
+data/agent_app.db-shm
+data/agent_app.db-wal
+data/agent_app.db.pre-migration-*.bak
+data/uploads/
+data/projects/
+data/system_benchmark_report.md
 
 # Models (large, download locally)
 *.bin

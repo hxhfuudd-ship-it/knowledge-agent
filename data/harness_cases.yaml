@@ -11,7 +11,13 @@ cases:
       min_tool_calls: 1
       max_tool_calls: 1
       timeout_ms: 3000
+    live_limits:
+      max_iterations: 3
+      min_tool_calls: 1
+      max_tool_calls: 1
+      timeout_ms: 30000
     query: "帮我计算 123 + 456"
+    live_query: "请使用 calculator 工具计算 123 + 456"
     expect:
       tools: ["calculator"]
       ordered_tools: ["calculator"]
@@ -36,7 +42,13 @@ cases:
       min_tool_calls: 1
       max_tool_calls: 1
       timeout_ms: 3000
+    live_limits:
+      max_iterations: 3
+      min_tool_calls: 1
+      max_tool_calls: 1
+      timeout_ms: 30000
     query: "复购率是怎么计算的？"
+    live_query: "请先使用 rag_search 检索知识库，再回答：复购率是怎么计算的？"
     expect:
       tools: ["rag_search"]
       ordered_tools: ["rag_search"]
@@ -63,6 +75,11 @@ cases:
       min_tool_calls: 2
       max_tool_calls: 2
       timeout_ms: 3000
+    live_limits:
+      max_iterations: 3
+      min_tool_calls: 2
+      max_tool_calls: 5
+      timeout_ms: 30000
     query: "帮我画个柱状图展示各部门人数"
     expect:
       tools: ["sql_query", "create_chart"]
@@ -70,6 +87,12 @@ cases:
       forbidden_tools: ["rag_search", "web_search"]
       keywords: ["柱状图"]
       artifacts: ["各部门人数.png"]
+    live_expect:
+      tools: ["sql_query", "create_chart"]
+      ordered_tools: ["sql_query", "create_chart"]
+      forbidden_tools: ["rag_search", "web_search"]
+      keywords: []
+      artifacts: ["各部门"]
     script:
       tool_calls:
         - name: "sql_query"

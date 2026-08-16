@@ -1,0 +1,3 @@
+# Optional high-quality local embedding runtime.
+# The core app falls back to the built-in hash embedder when this is not installed.
+sentence-transformers>=3.0.0

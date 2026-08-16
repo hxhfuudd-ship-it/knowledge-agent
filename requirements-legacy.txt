@@ -1,0 +1,2 @@
+# Optional legacy Streamlit UI. The React/Electron workbench is the primary UI.
+streamlit>=1.38.0

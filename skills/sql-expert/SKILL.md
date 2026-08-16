@@ -1,11 +1,20 @@
 ---
 name: sql-expert
 description: Use this skill when the user asks for database queries, table fields, SQL generation, schema understanding, joins, aggregations, or query result explanation.
-version: 1.0.0
-tools:
+allowed-tools:
   - rag_search
   - sql_query
-runtime_mapping: src/skills/sql_expert.py
+metadata:
+  version: 1.0.0
+  routing-priority: 30
+  compatibility-aliases:
+    - sql_expert
+  keywords:
+    - SQL
+    - 查询
+    - 数据库
+    - 表结构
+    - 字段
 ---
 
 # SQL Expert Skill
@@ -77,10 +86,4 @@ SELECT ...
 - “查询各部门平均薪资。”
 - “卖得最好的前 5 个产品是什么？”
 - “各城市 VIP 客户数量是多少？”
-
-## 对应源码
-
-- Runtime Skill：`src/skills/sql_expert.py`
-- SQL Tool：`src/tools/sql_tool.py`
-- 数据字典：`data/documents/data_dictionary.py`
 

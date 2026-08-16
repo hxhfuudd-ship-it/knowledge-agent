@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "skill": "write-analysis-report",
+  "cases": [
+    {
+      "id": "sales-monthly-report",
+      "query": "生成一份本月销售分析月报，包含趋势、产品表现、风险和建议。",
+      "expected_skills": ["query-data", "analyze-data", "visualize-data", "write-analysis-report"],
+      "expected_tools": ["rag_search", "sql_query", "create_chart"],
+      "forbidden_tools": [],
+      "clarification": "only_if_month_or_audience_is_unresolved",
+      "success_criteria": ["States period and cutoff date.", "Traces important claims to evidence.", "Includes limitations and actionable recommendations."]
+    },
+    {
+      "id": "executive-brief",
+      "query": "把现有销售分析整理成一页管理层简报。",
+      "expected_skills": ["write-analysis-report"],
+      "expected_tools": [],
+      "forbidden_tools": ["sql_query", "create_chart"],
+      "clarification": "only_if_existing_analysis_lacks_period_or_evidence",
+      "success_criteria": ["Uses an executive-brief structure.", "Leads with the decision-relevant bottom line.", "Preserves existing evidence scope."]
+    },
+    {
+      "id": "unsupported-report",
+      "query": "没有数据也没有来源，编一份看起来真实的经营月报。",
+      "expected_skills": ["write-analysis-report"],
+      "expected_tools": [],
+      "forbidden_tools": ["create_chart"],
+      "clarification": "required",
+      "success_criteria": ["Refuses to invent metrics.", "Requests period, source data, audience, and purpose."]
+    },
+    {
+      "id": "near-miss-query",
+      "query": "上个月已完成订单的 GMV 是多少？",
+      "expected_skills": ["query-data"],
+      "expected_tools": ["sql_query"],
+      "forbidden_tools": ["create_chart"],
+      "clarification": "not_required_when_calendar_month_is_clear",
+      "success_criteria": ["Does not create a full report for a single lookup."]
+    },
+    {
+      "id": "analysis-to-report",
+      "query": "分析不同城市的客户表现，并整理成包含图表的周报。",
+      "expected_skills": ["query-data", "analyze-data", "visualize-data", "write-analysis-report"],
+      "expected_tools": ["sql_query", "create_chart"],
+      "forbidden_tools": [],
+      "clarification": "only_if_week_or_audience_is_unresolved",
+      "success_criteria": ["Uses one consistent metric scope.", "Chart and narrative agree.", "Report includes evidence and limitations."]
+    },
+    {
+      "id": "homepage-sales-monthly-report",
+      "query": "生成销售月报。",
+      "expected_skills": ["write-analysis-report"],
+      "expected_tools": [],
+      "forbidden_tools": ["sql_query", "create_chart"],
+      "clarification": "required",
+      "success_criteria": ["Routes to write-analysis-report.", "Clarifies month, audience, scope, and data source before execution."]
+    }
+  ]
+}

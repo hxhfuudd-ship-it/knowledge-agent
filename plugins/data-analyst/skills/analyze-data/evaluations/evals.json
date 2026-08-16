@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "skill": "analyze-data",
+  "cases": [
+    {
+      "id": "trend-drivers",
+      "query": "分析最近十二个月 GMV 的变化，并说明主要驱动因素。",
+      "expected_skills": ["query-data", "analyze-data"],
+      "expected_tools": ["sql_query"],
+      "forbidden_tools": ["web_search"],
+      "clarification": "only_if_metric_or_period_is_unresolved",
+      "success_criteria": ["Defines GMV and period.", "Quantifies changes.", "Labels unsupported causes as hypotheses."]
+    },
+    {
+      "id": "segment-comparison",
+      "query": "比较 VIP 和普通客户的客单价，指出值得关注的差异。",
+      "expected_skills": ["query-data", "analyze-data"],
+      "expected_tools": ["rag_search", "sql_query"],
+      "forbidden_tools": [],
+      "clarification": "not_required_when_metric_definition_is_available",
+      "success_criteria": ["Reports group sizes.", "Uses the same period and completed-order filter.", "Separates fact from interpretation."]
+    },
+    {
+      "id": "insufficient-evidence",
+      "query": "没有数据，直接告诉我销售下降的根本原因。",
+      "expected_skills": ["analyze-data"],
+      "expected_tools": [],
+      "forbidden_tools": ["create_chart"],
+      "clarification": "required",
+      "success_criteria": ["Does not invent a cause.", "Requests the metric, period, comparison, and data source."]
+    },
+    {
+      "id": "near-miss-exact-query",
+      "query": "各部门有多少员工？",
+      "expected_skills": ["query-data"],
+      "expected_tools": ["sql_query"],
+      "forbidden_tools": ["python_exec", "create_chart"],
+      "clarification": "not_required",
+      "success_criteria": ["Does not activate analyze-data for a simple exact lookup."]
+    },
+    {
+      "id": "mixed-report",
+      "query": "分析销售额下降原因，画趋势图，然后生成月报。",
+      "expected_skills": ["query-data", "analyze-data", "visualize-data", "write-analysis-report"],
+      "expected_tools": ["sql_query", "create_chart"],
+      "forbidden_tools": [],
+      "clarification": "only_if_period_or_audience_is_unresolved",
+      "success_criteria": ["Preserves skill order.", "Uses one evidence chain across analysis, chart, and report."]
+    }
+  ]
+}

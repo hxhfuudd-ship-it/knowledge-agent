@@ -22,17 +22,18 @@
 
 ## 项目亮点
 
-### 1. 自研 Agent Core
+### 1. 单一生产 Agent Runtime
 
 面试表达：
 
-> 我没有直接用 LangChain 的 Agent，而是自己实现 ReAct 控制循环，这样能理解 Agent 到底如何组装 prompt、调用 LLM、解析 tool call、执行工具并把 observation 回填给模型。
+> 我用项目自有 `AgentRuntime` 隔离 OpenAI Agents SDK：SDK 负责成熟的模型—工具循环和可序列化 RunState，项目负责 instructions、Tool bridge、Permission、持久化 events 和恢复流程。这样只有一条生产 loop，同时第三方 SDK 不会渗透到 API、存储和前端。
 
 对应源码：
 
-- `src/agent/core.py`
+- `src/agent/runtime.py`
+- `src/agent/tool_adapter.py`
+- `src/runs/service.py`
 - `src/tools/base.py`
-- `src/llm/client.py`
 
 ### 2. Tool Calling 体系完整
 
@@ -55,7 +56,7 @@
 
 面试表达：
 
-> 我把运行时 Python SkillRegistry 和文件系统 `SKILL.md` 做了对应。`src/skills/` 负责 Agent 运行时路由，`skills/*/SKILL.md` 负责沉淀每个 Skill 的适用场景、工具规范、工作流和示例问题，这样既能运行，也更适合学习和复用。
+> 顶层 `skills/*/SKILL.md` 是唯一 source of truth，`src/skills/` 只负责解析不可变定义和自动路由。Runtime 注入 Skill instructions，并按 `allowed-tools` 缩小工具可见范围，但 Permission 仍独立决定是否执行。
 
 对应文件：
 
@@ -74,20 +75,21 @@
 
 - `src/rag/`
 - `src/rag/retriever.py`
-- `src/eval/rag_eval.py`
-- `src/eval/rag_response_eval.py`
+- `src/evals/retrieval/evaluator.py`
+- `src/evals/response/evaluator.py`
 - `src/rag/rag_tool.py`
 
 ### 4. 可观测性和评估
 
 面试表达：
 
-> Agent 项目不能只看最终回答，还要知道它为什么这么回答。我加了 TraceRecorder，记录每次 LLM 调用、工具调用、耗时、token usage、错误事件，并通过 Streamlit 面板展示。
+> Agent 项目不能只看最终回答。Runtime 事件先持久化到 SQLite，再通过 SSE 投影到 React Inspector；工具、审批、来源、产物、失败和取消都能恢复，前端不会伪造分析步骤。
 
 对应源码：
 
-- `src/observability.py`
-- `src/eval/benchmark.py`
+- `src/runs/events.py`
+- `src/evals/trajectory/benchmark.py`
+- `frontend/src/runSteps.ts`
 - `tests/`
 
 ### 5. 默认测试稳定
@@ -100,20 +102,21 @@
 
 - `pytest.ini`
 - `tests/test_rag.py`
-- `tests/test_agent.py`
+- `tests/test_api.py`
+- `tests/test_architecture.py`
 - `Makefile`
 
-### 6. 标准 Harness
+### 6. 标准 Trajectory Eval
 
 面试表达：
 
-> 我新增了任务级 Agent harness，不只是跑样例，而是为每个任务定义 goal、success criteria、execution limits 和 expected trajectory。dry-run 用脚本化 LLM 稳定触发工具调用，离线校验必须工具、禁止工具、工具顺序、工具次数、关键词、artifact、trace 和违规原因；live 模式再接真实模型做端到端验收。这样 demo、回归测试和评估可以共用一套标准运行外壳，而不是只靠手动试问。
+> 我为每个任务定义 goal、success criteria、execution limits 和 expected trajectory。dry-run 使用实现同一 `AgentRuntime.stream()` 接口的 `ScriptedRuntime`，live 模式注入生产 Runtime；两者都校验必须工具、禁止工具、顺序、次数、Skill、source、artifact、trace 和违规原因，不再维护第二套假 Agent loop。
 
 对应源码：
 
-- `src/harness/`
-- `data/harness_cases.yaml`
-- `tests/test_harness.py`
+- `src/evals/trajectory/`
+- `data/trajectory_eval_cases.yaml`
+- `tests/test_trajectory_eval.py`
 
 ## 推荐 Demo 路线
 

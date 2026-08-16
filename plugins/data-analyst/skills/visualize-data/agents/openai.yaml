@@ -1,0 +1,4 @@
+interface:
+  display_name: "数据可视化"
+  short_description: "根据已验证的数据生成清晰图表，并核对标签、数值和单位"
+  default_prompt: "使用 $visualize-data 查询近十二个月销售额并生成趋势图。"

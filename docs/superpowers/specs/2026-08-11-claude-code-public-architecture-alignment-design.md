@@ -1,7 +1,7 @@
 # Claude Code Public Architecture Alignment Design
 
 - Date: 2026-08-11
-- Status: Design approved in discussion; written specification awaiting owner review; implementation not started
+- Status: Implemented and verified on 2026-08-11
 - Scope: Internal architecture, naming, module boundaries, runtime path, extensions, and evaluations
 - Compatibility: Preserve the existing SQLite schema, REST API, SSE contract, and desktop capabilities/workflow during migration; the activity timeline may change when fabricated frontend steps are removed
 

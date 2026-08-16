@@ -1,10 +1,11 @@
-"""SQL 查询工具：执行自然语言转 SQL 查询"""
+"""SQL 查询工具：执行只读 SQLite 查询。"""
 import sqlite3
 from pathlib import Path
 from .base import Tool, ToolPolicy
 from .. import config
 
 _project_root = Path(__file__).parent.parent.parent
+MAX_RESULT_ROWS = 50
 
 
 class SQLTool(Tool):
@@ -24,9 +25,14 @@ class SQLTool(Tool):
             "sql": {
                 "type": "string",
                 "description": "要执行的 SQL SELECT 查询语句",
-            }
+            },
+            "query": {
+                "type": "string",
+                "description": "兼容字段；等同于 sql，建议优先使用 sql",
+            },
         },
-        "required": ["sql"],
+        "required": [],
+        "anyOf": [{"required": ["sql"]}, {"required": ["query"]}],
     }
 
     FORBIDDEN_KEYWORDS = {"DROP", "DELETE", "UPDATE", "INSERT", "ALTER", "CREATE", "ATTACH", "DETACH"}
@@ -58,8 +64,25 @@ class SQLTool(Tool):
             "input_schema": self.parameters,
         }
 
-    def execute(self, sql: str) -> str:
-        sql_stripped = sql.strip()
+    @staticmethod
+    def _normalize_sql(sql: str) -> str:
+        sql_stripped = (sql or "").strip()
+        if not sql_stripped:
+            return ""
+        if ";" in sql_stripped.rstrip(";"):
+            return ""
+        return sql_stripped.rstrip(";").strip()
+
+    @staticmethod
+    def _connect_readonly(db_path: Path):
+        db_path.parent.mkdir(parents=True, exist_ok=True)
+        return sqlite3.connect("file:%s?mode=ro" % db_path.resolve(), uri=True)
+
+    def execute(self, sql: str = None, query: str = None) -> str:
+        sql_stripped = self._normalize_sql(sql or query or "")
+        if not sql_stripped:
+            return "错误：SQL 不能为空，且一次只能执行一条 SELECT 语句"
+
         sql_upper = sql_stripped.upper()
 
         if not sql_upper.startswith("SELECT"):
@@ -72,22 +95,23 @@ class SQLTool(Tool):
 
         db_path = _project_root / config.get("database.path", "data/databases/default.db")
         try:
-            with sqlite3.connect(str(db_path)) as conn:
+            with self._connect_readonly(db_path) as conn:
+                conn.execute("PRAGMA query_only = ON")
                 conn.row_factory = sqlite3.Row
                 cursor = conn.execute(sql_stripped)
                 columns = [desc[0] for desc in cursor.description] if cursor.description else []
-                rows = cursor.fetchall()
+                rows = cursor.fetchmany(MAX_RESULT_ROWS + 1)
 
             if not rows:
                 return "查询结果为空"
 
             result = " | ".join(columns) + "\n"
             result += " | ".join(["---"] * len(columns)) + "\n"
-            for row in rows[:50]:
+            for row in rows[:MAX_RESULT_ROWS]:
                 result += " | ".join(str(row[c]) for c in columns) + "\n"
 
-            if len(rows) > 50:
-                result += "\n... 共 %d 行，仅显示前 50 行" % len(rows)
+            if len(rows) > MAX_RESULT_ROWS:
+                result += "\n... 结果超过 %d 行，仅显示前 %d 行" % (MAX_RESULT_ROWS, MAX_RESULT_ROWS)
 
             return result
         except sqlite3.Error as e:

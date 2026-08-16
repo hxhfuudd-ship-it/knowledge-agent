@@ -1,11 +1,15 @@
 # Core
 anthropic>=0.42.0
-openai>=1.0.0
+openai>=2.45.0,<3.0.0
+openai-agents[litellm]>=0.19.4,<0.20.0
 python-dotenv>=1.0.0
 pyyaml>=6.0
 
-# RAG - Embedding
-sentence-transformers>=3.0.0
+# Desktop Agent API
+fastapi>=0.128.0,<1.0.0
+uvicorn[standard]>=0.39.0,<1.0.0
+
+# RAG - Retrieval (local transformer embeddings are optional; see requirements-rag.txt)
 rank-bm25>=0.2.2
 
 # RAG - 文档解析
@@ -17,10 +21,8 @@ tavily-python>=0.3.0
 # MCP
 mcp>=1.0.0
 
-# Frontend
-streamlit>=1.38.0
-
 # Data & Visualization
+duckdb>=1.5.0,<2.0.0
 pandas>=2.2.0
 matplotlib>=3.9.0
 plotly>=5.24.0

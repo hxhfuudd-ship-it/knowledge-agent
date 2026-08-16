@@ -1,14 +1,29 @@
 ---
 name: data-analysis
 description: Use this skill when the user asks for business data analysis, trends, rankings, distributions, comparisons, metric interpretation, or insight generation from database/query results.
-version: 1.0.0
-tools:
+allowed-tools:
   - rag_search
   - sql_query
   - calculator
   - python_exec
   - create_chart
-runtime_mapping: src/skills/data_analysis.py
+  - csv_import
+  - read_file
+  - list_files
+metadata:
+  version: 1.0.0
+  routing-priority: 40
+  compatibility-aliases:
+    - data_analysis
+  keywords:
+    - 分析
+    - 趋势
+    - 对比
+    - 统计
+    - 占比
+    - 分布
+    - 排名
+    - top
 ---
 
 # Data Analysis Skill
@@ -81,10 +96,4 @@ runtime_mapping: src/skills/data_analysis.py
 - “帮我看一下本月 GMV 和上月相比有什么变化。”
 - “VIP 客户主要分布在哪些城市？”
 - “画个柱状图展示各部门人数。”
-
-## 对应源码
-
-- Runtime Skill：`src/skills/data_analysis.py`
-- 常用工具：`src/tools/sql_tool.py`、`src/tools/chart_tool.py`、`src/rag/rag_tool.py`
-- 评估入口：`make harness`、`make benchmark`、`make rag-eval`
 

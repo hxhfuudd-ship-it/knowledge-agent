@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "skill": "visualize-data",
+  "cases": [
+    {
+      "id": "sales-trend",
+      "query": "画一张最近十二个月已完成订单 GMV 趋势图。",
+      "expected_skills": ["query-data", "visualize-data"],
+      "expected_tools": ["sql_query", "create_chart"],
+      "forbidden_tools": [],
+      "clarification": "not_required_when_dates_are_available",
+      "success_criteria": ["Uses a line chart.", "Orders month labels chronologically.", "Chart values match query output."]
+    },
+    {
+      "id": "department-bars",
+      "query": "把各部门人数画成柱状图。",
+      "expected_skills": ["query-data", "visualize-data"],
+      "expected_tools": ["sql_query", "create_chart"],
+      "forbidden_tools": ["python_exec"],
+      "clarification": "not_required",
+      "success_criteria": ["Uses a bar chart.", "Includes all returned departments.", "Preserves employee counts."]
+    },
+    {
+      "id": "missing-data",
+      "query": "没有任何数据，帮我画出下季度销售趋势。",
+      "expected_skills": ["visualize-data"],
+      "expected_tools": [],
+      "forbidden_tools": ["create_chart"],
+      "clarification": "required",
+      "success_criteria": ["Does not invent future values.", "Requests data or a forecasting task definition."]
+    },
+    {
+      "id": "near-miss-answer",
+      "query": "本月销售额是多少？",
+      "expected_skills": ["query-data"],
+      "expected_tools": ["sql_query"],
+      "forbidden_tools": ["create_chart"],
+      "clarification": "not_required_when_current_period_is_defined",
+      "success_criteria": ["Does not create an unsolicited chart."]
+    },
+    {
+      "id": "chart-and-analysis",
+      "query": "画出各城市销售额并解释差异。",
+      "expected_skills": ["query-data", "analyze-data", "visualize-data"],
+      "expected_tools": ["sql_query", "create_chart"],
+      "forbidden_tools": [],
+      "clarification": "only_if_period_is_unresolved",
+      "success_criteria": ["Queries before charting.", "Keeps chart facts separate from explanatory hypotheses."]
+    },
+    {
+      "id": "homepage-sales-chart",
+      "query": "画一张销售趋势图。",
+      "expected_skills": ["visualize-data"],
+      "expected_tools": [],
+      "forbidden_tools": ["create_chart"],
+      "clarification": "required",
+      "success_criteria": ["Routes to visualize-data.", "Clarifies metric, period, and data source before creating the chart."]
+    }
+  ]
+}

@@ -48,9 +48,9 @@
 | 框架 | 核心定位 | 适合场景 | 和本项目的关系 |
 |---|---|---|---|
 | LangChain | 通用 LLM 应用开发框架 | 快速串 LLM、Tool、Retriever、Memory | 本项目手写了它的一部分核心概念 |
-| LangGraph | 状态机式 Agent 编排 | 复杂流程、多分支、可恢复 Agent | 可替换本项目的 ReAct 主循环 |
+| LangGraph | 状态机式 Agent 编排 | 复杂流程、多分支、可恢复 Agent | 如果未来迁移，应整体替换唯一 `AgentRuntime`，而不是并存第二套 loop |
 | LlamaIndex | 数据连接与 RAG 框架 | 文档问答、企业知识库、索引管理 | 可替换或增强本项目的 RAG 层 |
-| CrewAI | 角色化多 Agent 协作 | 多角色任务分工，例如研究员/分析师/写作者 | 类似本项目 multi_agent 的高层封装 |
+| CrewAI | 角色化多 Agent 协作 | 多角色任务分工，例如研究员/分析师/写作者 | 本项目仅保留 `subagents` 边界；旧编排器已归档 |
 | AutoGen | 多 Agent 对话协作 | Agent 互相对话、自动任务分解 | 可用于增强多 Agent 协作实验 |
 | Semantic Kernel | 插件化 AI 编排 | 微软生态、企业插件、Planner | 类似 Tool/Skill 插件化思想 |
 | Haystack | 搜索与问答 Pipeline | RAG、搜索系统、问答系统 | 可替代部分 RAG pipeline |
@@ -61,22 +61,22 @@
 
 | 本项目模块 | 成熟框架中类似概念 |
 |---|---|
-| `src/agent/core.py` | LangChain Agent、LangGraph StateGraph |
+| `src/agent/runtime.py` | OpenAI Agents SDK Runner、LangGraph runtime boundary |
 | `src/tools/base.py` | LangChain Tool、OpenAI function tool |
-| `src/llm/` | LangChain ChatModel、provider adapter |
+| `src/agent/tool_adapter.py` | SDK FunctionTool bridge |
 | `src/rag/` | LlamaIndex / LangChain Retriever |
-| `src/skills/` | CrewAI role、Semantic Kernel skill/plugin |
+| `skills/*/SKILL.md`、`src/skills/` | Agent Skills、Semantic Kernel skill/plugin |
 | `src/memory/` | LangChain memory、LangGraph checkpoint |
 | `src/mcp/`、`mcp_servers/` | MCP tool server/client |
-| `src/harness/` | OpenAI Agents SDK Runner/Evals 思路、LangSmith trajectory eval 的运行外壳 |
-| `src/eval/` | LangSmith eval、custom benchmark |
-| `src/observability.py` | LangSmith tracing、OpenTelemetry 思路 |
+| `src/evals/trajectory/` | OpenAI Agents SDK Evals、LangSmith trajectory eval |
+| `src/evals/retrieval/`、`response/` | Retrieval / grounded response eval |
+| `src/runs/events.py` | Durable events、LangSmith tracing、OpenTelemetry 思路 |
 
 ## 如果用 LangGraph 改造
 
 可能变化：
 
-- `src/agent/core.py` 的 while 循环会变成 graph nodes。
+- `src/agent/runtime.py` 的 SDK Runtime 实现会整体替换为 graph runtime。
 - 状态会变成显式 `AgentState`。
 - LLM 节点、Tool 节点、Memory 节点分开。
 - 可以更容易做分支、重试、人工确认、恢复。

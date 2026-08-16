@@ -1,12 +1,23 @@
 ---
 name: doc-qa
 description: Use this skill when the user asks about knowledge base documents, business rules, metric definitions, policies, data dictionary explanations, or source-grounded answers.
-version: 1.0.0
-tools:
+allowed-tools:
   - rag_search
   - read_file
   - list_files
-runtime_mapping: src/skills/doc_qa.py
+metadata:
+  version: 1.0.0
+  routing-priority: 10
+  compatibility-aliases:
+    - doc_qa
+  keywords:
+    - 知识库
+    - 文档
+    - 规则
+    - 定义
+    - 什么是
+    - 怎么算
+    - 如何
 ---
 
 # Document QA Skill
@@ -71,11 +82,4 @@ runtime_mapping: src/skills/doc_qa.py
 - “复购率怎么算？”
 - “订单表有哪些字段？”
 - “客户等级怎么定义？”
-
-## 对应源码
-
-- Runtime Skill：`src/skills/doc_qa.py`
-- RAG Tool：`src/rag/rag_tool.py`
-- 文档目录：`data/documents/`
-- RAG Eval：`make rag-eval`
 

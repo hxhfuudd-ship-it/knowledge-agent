@@ -1,0 +1,22 @@
+runtime:
+  allowed_tools:
+    - "rag_search"
+    - "list_tables"
+    - "describe_table"
+    - "sql_query"
+    - "calculator"
+    - "python_exec"
+    - "create_chart"
+    - "read_file"
+  compatibility_aliases:
+    - "report_gen"
+    - "report-generation"
+routing:
+  examples:
+    - "生成一份包含图表的本月销售分析报告。"
+    - "把这些分析结果整理成管理层简报。"
+    - "输出一份可追溯的经营周报。"
+  negative_examples:
+    - "本月销售额是多少？"
+    - "画一张销售趋势图。"
+    - "为什么订单量下降？"

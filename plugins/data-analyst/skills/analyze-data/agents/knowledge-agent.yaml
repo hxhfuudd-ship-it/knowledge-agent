@@ -1,0 +1,28 @@
+runtime:
+  allowed_tools:
+    - "rag_search"
+    - "list_tables"
+    - "describe_table"
+    - "sql_query"
+    - "calculator"
+    - "python_exec"
+    - "create_chart"
+    - "read_file"
+    - "list_files"
+  required_tools:
+    - "list_tables"
+    - "describe_table"
+    - "sql_query"
+  requires_project: true
+  compatibility_aliases:
+    - "data_analysis"
+    - "data-analysis"
+routing:
+  examples:
+    - "分析最近十二个月 GMV 的变化和主要驱动因素。"
+    - "比较各城市客户表现并找出异常分组。"
+    - "这组结果里有哪些值得关注的趋势？"
+  negative_examples:
+    - "各部门有多少员工？"
+    - "画一张月度销售趋势图。"
+    - "把现有结论整理成管理层简报。"

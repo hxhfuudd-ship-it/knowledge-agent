@@ -1,0 +1,135 @@
+schema_version: "1"
+dataset_id: knowledge-agent-system-smoke
+dataset_version: "2"
+target: system
+
+cases:
+  - id: completed
+    input: 完成一个离线任务
+    scenario: run
+    script:
+      phases:
+        - events:
+            - type: output_text_delta
+              data: {delta: "完成"}
+            - type: completed
+              data:
+                response: 离线任务已完成
+                model: scripted-runtime
+                trace: {trace_id: trace_completed}
+    expect:
+      terminal_state: completed
+      required_events: [run.created, run.status, message.delta, message.completed, run.completed]
+      response_contains: [已完成]
+      required_identity: [trace_id]
+
+  - id: runtime-failure
+    input: 触发确定性的运行时错误
+    scenario: run
+    script:
+      phases:
+        - raise: scripted runtime failure
+    expect:
+      terminal_state: failed
+      required_events: [run.created, run.status, run.failed]
+
+  - id: approval-pause-resume
+    input: 执行需要审批的工具
+    scenario: approval_resume
+    script:
+      phases:
+        - events:
+            - type: approvals_required
+              data:
+                items:
+                  - tool_call_id: call_approval
+                    tool: python_exec
+                    input: {code: "print('ok')"}
+                    reason: 系统基准测试审批
+                    risk_level: high
+                runtime_state: {checkpoint: scripted-checkpoint}
+        - require_resume_state: true
+          require_approval_decisions: true
+          events:
+            - type: completed
+              data:
+                response: 审批后完成
+                model: scripted-runtime
+                trace: {trace_id: trace_approval}
+    expect:
+      terminal_state: completed
+      required_events: [approval.required, approval.resolved, run.completed]
+      response_contains: [审批后完成]
+      approval_statuses: [approved]
+      recovery_kind: approval_resume
+
+  - id: queued-cancellation
+    input: 在执行前取消
+    scenario: cancel_queued
+    script:
+      phases:
+        - events:
+            - type: completed
+              data: {response: 不应执行}
+    expect:
+      terminal_state: cancelled
+      required_events: [run.created, run.cancelled]
+      recovery_kind: cancel_queued
+
+  - id: queued-restart
+    input: 重启后恢复排队任务
+    scenario: queued_restart
+    script:
+      phases:
+        - events:
+            - type: completed
+              data:
+                response: 重启恢复完成
+                model: scripted-runtime
+                trace: {trace_id: trace_queued_restart}
+    expect:
+      terminal_state: completed
+      required_events: [run.created, run.status, run.completed]
+      response_contains: [重启恢复完成]
+      recovery_kind: queued_restart
+
+  - id: orphaned-running-recovery
+    input: 模拟运行中进程退出
+    scenario: orphaned_running_recovery
+    script:
+      phases:
+        - events:
+            - type: completed
+              data: {response: 不应重放}
+    expect:
+      terminal_state: failed
+      required_events: [run.created, run.status, run.failed]
+      recovery_kind: orphaned_running_recovery
+
+  - id: capability-mismatch
+    input: 模拟工具能力变化
+    scenario: run
+    script:
+      phases:
+        - capability_mismatch:
+            capability_type: tool
+            capability_name: python_exec
+            component: implementation
+            expected: frozen-fingerprint
+            actual: changed-fingerprint
+    expect:
+      terminal_state: failed
+      required_events: [run.created, run.status, run.failed]
+      error_category: capability_mismatch
+
+  - id: snapshot-mismatch
+    input: 模拟快照完整性校验失败
+    scenario: snapshot_mismatch
+    script:
+      phases:
+        - events: []
+    expect:
+      terminal_state: failed
+      required_events: [run.created, run.status, run.failed]
+      recovery_kind: snapshot_mismatch
+      error_category: capability_mismatch

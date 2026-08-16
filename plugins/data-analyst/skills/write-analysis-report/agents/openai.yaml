@@ -1,0 +1,4 @@
+interface:
+  display_name: "分析报告"
+  short_description: "将已验证的分析整理为可追溯、面向决策的业务报告"
+  default_prompt: "使用 $write-analysis-report 生成本月销售分析报告，包含指标、异常和建议。"

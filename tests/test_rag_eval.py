@@ -1,10 +1,6 @@
 """RAG retrieval evaluation tests."""
-import sys
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).parent.parent))
-
-from src.eval.rag_eval import build_offline_retriever, evaluate_cases, load_cases
+from src.evals.retrieval.evaluator import build_offline_retriever, evaluate_cases, load_cases
 
 
 def test_rag_eval_load_cases():

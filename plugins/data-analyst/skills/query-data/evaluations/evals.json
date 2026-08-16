@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "skill": "query-data",
+  "cases": [
+    {
+      "id": "department-count",
+      "query": "各部门有多少员工？",
+      "expected_skills": ["query-data"],
+      "expected_tools": ["sql_query"],
+      "forbidden_tools": ["python_exec", "create_chart"],
+      "clarification": "not_required",
+      "success_criteria": ["Uses a left join when zero-headcount departments matter.", "Counts employees at employee grain."]
+    },
+    {
+      "id": "top-products",
+      "query": "查询已完成订单中销售额最高的五个产品。",
+      "expected_skills": ["query-data"],
+      "expected_tools": ["sql_query"],
+      "forbidden_tools": ["create_chart"],
+      "clarification": "not_required",
+      "success_criteria": ["Uses line revenue rather than repeated order totals.", "Filters completed orders and limits to five rows."]
+    },
+    {
+      "id": "unknown-field",
+      "query": "按 orders.channel 统计销售额。",
+      "expected_skills": ["query-data"],
+      "expected_tools": ["rag_search"],
+      "forbidden_tools": ["sql_query"],
+      "clarification": "required",
+      "success_criteria": ["Does not invent the channel column.", "Reports that the known schema lacks the field."]
+    },
+    {
+      "id": "near-miss-definition",
+      "query": "复购率怎么算？",
+      "expected_skills": ["doc-qa"],
+      "expected_tools": ["rag_search"],
+      "forbidden_tools": ["sql_query"],
+      "clarification": "not_required",
+      "success_criteria": ["Routes a definition-only question to doc-qa."]
+    },
+    {
+      "id": "query-and-chart",
+      "query": "查询各部门人数并画柱状图。",
+      "expected_skills": ["query-data", "visualize-data"],
+      "expected_tools": ["sql_query", "create_chart"],
+      "forbidden_tools": [],
+      "clarification": "not_required",
+      "success_criteria": ["Executes the query before chart creation.", "Chart values match query output."]
+    }
+  ]
+}

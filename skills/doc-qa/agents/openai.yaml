@@ -1,0 +1,4 @@
+interface:
+  display_name: "文档问答"
+  short_description: "基于知识库文档回答业务规则、指标定义、字段含义并标注来源"
+  default_prompt: "使用 $doc-qa 基于知识库文档回答这个问题，并标注相关来源。"

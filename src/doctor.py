@@ -13,10 +13,11 @@ PROJECT_ROOT = Path(__file__).parent.parent
 ENV_PATH = PROJECT_ROOT / ".env"
 
 REQUIRED_PACKAGES = {
-    "anthropic": "anthropic",
+    "agents": "openai-agents",
     "openai": "openai",
+    "fastapi": "fastapi",
+    "uvicorn": "uvicorn",
     "yaml": "pyyaml",
-    "streamlit": "streamlit",
     "pandas": "pandas",
     "matplotlib": "matplotlib",
     "rank_bm25": "rank-bm25",
